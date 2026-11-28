@@ -190,3 +190,16 @@ New decisions: append an entry with date, evidence, rationale, trade-offs.
   An engineering pass requires sensory and mapped motor spikes, a nonneutral applied
   command, a causal trajectory effect above numeric tolerance, and seed replication.
   Failed effects are reported; v1 scientific parameters and seeds are not tuned to force a pass.
+
+### D20. Type-level sensory names do not establish cell-level tuning (2026-11-28)
+- **Evidence:** the MaleCNS type explorer and MANC annotation call SNpp39 hook and
+  SNpp50/51 claw; the v0.8.2 audit finds 12 `mancBodyid` fields among 23 mapped LF
+  cells, but no locally verified individual morphology match or direct tuning
+  measurement. Existing subset sweeps measure LIF motor response to artificial drive.
+- **Decision:** store hook/claw as sourced *candidate type-level* identities only.
+  Keep cell subtype, preferred direction, rate range and adaptation null, and mark
+  every cell ineligible for a new subtype encoder. Defer v0.8.3 implementation until
+  individual LF identity and response assumptions can be reviewed. Preserve the v1
+  encoder and 20 N·m v0.8.1 benchmark.
+- **Trade-off:** this delays subtype-aware coupling, but keeps an anatomical analogy
+  and a model motor effect from becoming unsupported biological parameters.

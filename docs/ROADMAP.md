@@ -8,7 +8,8 @@ Ordered by priority and dependency. The v0.8 scope was set by the owner on
 v0.7    closed-loop infrastructure        (closed; stays 0.7.0.dev0, never tagged 0.7.0)
 v0.7.x  functional pathway investigation  (complete; findings in pathway-audit.md)
 v0.8.1  physical feedback validation       (complete; five seeds, Docker, full tests)
-v0.8.2  sensory interface characterization (anatomy and tuning evidence first)
+v0.8.2  sensory interface characterization (research catalogue complete)
+v0.8.3  subtype-aware sensory interface     (deferred pending cell-level evidence)
 v0.9    multi-joint and contact/load bridge
 v0.10   six-leg embodiment
 v0.11   functional behavior benchmarks
@@ -78,10 +79,14 @@ Windows and Docker full suites each passed 139 tests. See [closed-loop.md](close
 
 ## 4. v0.8.2 and later stages
 
-- **v0.8.2 sensory characterization:** audit the 23 mapped cells, especially SNpp51,
-  SNpp50 and SNpp39. Literature and annotations must support subtype or tuning claims;
-  functional motor effects alone do not establish position selectivity. New encoders
-  require separate versioned profiles.
+- **v0.8.2 sensory characterization:** completed research audit of all 23 mapped
+  cells, especially SNpp51, SNpp50 and SNpp39. See
+  [sensory-characterization.md](sensory-characterization.md) and
+  [sensory-subtype-mapping.md](sensory-subtype-mapping.md). Type-level hook/claw
+  evidence does not establish individual sensory tuning.
+- **v0.8.3 subtype-aware interface:** deferred until cell-level anatomy and tuning
+  evidence or explicitly reviewed experimental assumptions support new, versioned
+  encoder profiles. Keep the v1 encoder as regression baseline.
 - **v0.9 multi-joint and load/contact sensing:** after single-joint validation and
   reviewed sensory populations.
 - **v0.10 six-leg embodiment:** simultaneous neural and body channels.
