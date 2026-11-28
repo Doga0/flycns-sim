@@ -135,7 +135,7 @@ The separate `lf_tibia_load_v2.yaml` retains the v1 graph, LIF, encoder and deco
 profiles but adds a 1000 ms external load experiment. `motor_clamp` encodes and injects
 sensory events and decodes motor spikes while withholding actuator application.
 
-### `analysis/`: read-only diagnostics (v0.7.x, committed)
+### `analysis/`: read-only diagnostics (v0.7.x and v0.8.2)
 
 | File | Responsibility |
 | --- | --- |
@@ -143,9 +143,12 @@ sensory events and decodes motor spikes while withholding actuator application.
 | `analysis/pathway_audit.py` | CLI: populations from bridge profiles → `nodes/edges/paths.parquet`, `pathway_summary.json`, `report.json` |
 | `analysis/pathway_report.py` | CLI: joins an audit and a sweep (hash-checked) → delivered drive per motor neuron by sign/NT/layer, active neurons, benchmark JSON and Markdown |
 | `analysis/activation_sweep.py` | CLI: drive the sensory population (volleys, Poisson rates) in the full LIF, no body → motor spike/latency matrix, layer activity |
+| `analysis/sensory_annotation_audit.py` | v0.8.2 read-only join of 23 reviewed LF cells, pathway and prior subtype sweeps; keeps type analogy separate from cell physiology and writes provenance-hashed research artifacts |
 
 Depends on `cns.graph`, `neural` and `bridge.store`. The audit runs no dynamics; the sweep
 runs the LIF only. Neither touches the body or changes a profile. Guides: [pathway-audit.md](pathway-audit.md), [lf-tibia-pathway-report.md](lf-tibia-pathway-report.md).
+The sensory audit reads prior artifacts without running the LIF; see
+[sensory-characterization.md](sensory-characterization.md).
 
 ## Closed-loop data flow (one 1 ms tick)
 

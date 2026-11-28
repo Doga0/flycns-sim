@@ -1,13 +1,47 @@
 # Project state
 
-Last verified: **2026-11-27**, for the v0.8.1 physical validation work. Earlier
+Last verified: **2026-11-28**, for the v0.8.2 sensory research audit. Earlier
 v0.7.x evidence below is retained as historical context; verify git and artifacts before
 relying on it.
 
 Legend: **[verified]** checked during this audit; **[recorded]** stated in repo docs or
 saved artifacts but not re-run; **[inferred]** reasoned from evidence; **[unknown]**.
 
-## Current stage: v0.8.1 physical feedback validation complete
+## Current stage: v0.8.2 sensory characterization complete; v0.8.3 deferred
+
+The v0.8.1 work is committed in `798e55e` on
+`codex/v0.8.1-physical-feedback` and is under review in PR #1. The v0.8.2
+analysis, test and documentation are on `feat/v0.8.2-sensory-characterization`;
+the ignored output `outputs/analysis/sensory_characterization_v3_2026-11-28/`
+is a new immutable research artifact. No v1 graph, LIF, bridge, encoder,
+decoder, scheduler or 20 N·m benchmark file was changed.
+
+The read-only audit catalogues all 23 reviewed LF chordotonal cells: 11 types,
+12 explicit `mancBodyid` annotations, 11 direct mapped-motor pairs and 1,052
+enumerated two-hop mapped-motor paths in the saved pathway audit. SNpp39/50/51
+have sourced hook/claw **type-level** labels, covering 7 cells. No individual
+LF cell has a verified morphology match or measured tuning here; all 23 remain
+ineligible for a new encoder assignment. Existing SNpp51 subset sweeps yielded
+12 and 36 mapped-motor spikes at 200 and 1000 Hz; these are artificial-input
+LIF results, not physiology. See [sensory-characterization.md](sensory-characterization.md),
+[sensory-literature-review.md](sensory-literature-review.md), and
+[sensory-subtype-mapping.md](sensory-subtype-mapping.md).
+
+Next: review the 12 MANC-linked cell skeletons and downstream partners; seek
+individual LF physiology before assigning subtype transfer functions. v0.8.3
+encoder implementation is deferred on the available evidence.
+
+**Verification (2026-11-28):** the audit CLI completed and wrote the artifact
+above. `.venv\Scripts\python.exe -m pytest tests/analysis/test_sensory_annotation_audit.py
+-q -p no:cacheprovider`: **1 passed**. `.venv\Scripts\python.exe -m pytest -q
+-p no:cacheprovider -o log_cli=false`: **140 passed, 0 failed, 0 skipped,
+20 third-party warnings** in 212.52 s. Targeted Ruff check and format check
+pass. Repository-wide Ruff still reports the pre-existing I001 in
+`cns/graph/query.py`; the repository-wide format check reports four unrelated
+pre-existing files. Docker was not run for v0.8.2; v0.8.1 Docker results remain
+recorded below.
+
+## Previous stage: v0.8.1 physical feedback validation complete
 
 The owner set the v0.8.1 scope on 2026-11-26: retain all v1 graph, LIF and bridge
 profiles; add a time-only step/ramp external joint torque, a fourth `motor_clamp`

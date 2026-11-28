@@ -1,4 +1,21 @@
-# malecns-sim — v0.8.1 physical feedback validation
+# malecns-sim — v0.8.2 sensory interface research
+
+v0.8.2 catalogues the 23 LF chordotonal sensory cells without changing the
+validated physical feedback model. With the I/O catalogue and prior pathway
+artifacts present, run the read-only audit from the repository root:
+
+```powershell
+uv run --frozen python -m malecns_sim.analysis.sensory_annotation_audit `
+    --output outputs/analysis/my_sensory_audit
+```
+
+Choose a new output directory for each run. See the
+[sensory characterization guide](docs/sensory-characterization.md),
+[literature review](docs/sensory-literature-review.md), and
+[subtype mapping decision](docs/sensory-subtype-mapping.md). Hook/claw type labels
+are research evidence; no new subtype encoder has been assigned.
+
+## v0.8.1 physical feedback validation
 
 The current experiment adds a sustained, time-only external LF tibia torque and a
 `motor_clamp` control to the existing causal scheduler. It keeps the published graph,
