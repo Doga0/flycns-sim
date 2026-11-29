@@ -1,17 +1,60 @@
 # Project state
 
-Last verified: **2026-11-28**, for the v0.8.2 sensory research audit. Earlier
+Last verified: **2026-11-28**, for the v0.9.1–v0.9.2 architecture work. Earlier
 v0.7.x evidence below is retained as historical context; verify git and artifacts before
 relying on it.
 
 Legend: **[verified]** checked during this audit; **[recorded]** stated in repo docs or
 saved artifacts but not re-run; **[inferred]** reasoned from evidence; **[unknown]**.
 
-## Current stage: v0.8.2 sensory characterization complete; v0.8.3 deferred
+## Current stage: v0.9.1–v0.9.2 multi-channel architecture
+
+The owner moved multi-channel engineering ahead of subtype sensory modelling.
+v0.8.3 remains a separate evidence-gathering branch. The v0.9 work is on
+`feat/v0.9-multichannel`: a sorted channel registry, multi-joint
+body-state adapter, shared-CNS runner, per-channel recording and clamps, a
+versioned LF-only example, and synthetic cross-channel tests. The existing
+v0.8.1 20 N·m runner and every v1 biological/bridge profile remain unchanged.
+
+**Verified so far:** synthetic two-channel CNS cross-routing and clamp tests
+pass; a 20 ms full-CNS single-LF run through the new runner matched the old
+runner exactly for body states, sensory activity/events, recorded neural spikes,
+motor activity and commands. New output directories are
+`outputs/closed_loop/multichannel_lf_regression_2026-11-28/` and
+`outputs/closed_loop/lf_tibia_legacy_regression_2026-11-28/` (ignored,
+preserved). The first 20 ms multi-run measured 21.85 s wall time, real-time
+factor 0.000915 and sampled peak process RSS 1.75 GB on this Windows host.
+These are engineering measurements. RF is disabled because no reviewed RF
+mapping exists. See [multichannel.md](multichannel.md).
+
+The final Windows and Docker LF outputs are
+`outputs/closed_loop/multichannel_lf_final_2026-11-28/` and
+`outputs/closed_loop/multichannel_lf_docker_2026-11-28/`. Their discrete
+sensory events, monitored spikes and commands match exactly; maximum
+continuous body-state difference is `4.09e-14`. The final warmed Windows
+run took 7.43 s and Docker 5.16 s for 20 ms simulated; these measurements
+are host-specific and do not imply real-time operation.
+
+**Verification (2026-11-28, Windows):**
+`.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider -o log_cli=false`
+returned **145 passed, 0 failed, 0 skipped, 20 third-party warnings** in
+100.17 s after the final tests were added. The focused
+`tests/bridge/test_multichannel.py` run returned **5 passed** and 18
+third-party warnings.
+The earlier focused multi/closed-loop run returned **17 passed**. Targeted
+Ruff check and format check passed. `docker compose build` passed; Docker
+`pytest tests/bridge/test_multichannel.py -q -p no:cacheprovider -o
+log_cli=false`: **5 passed**, 18 third-party warnings. Repository-wide
+`ruff check .` still fails on the pre-existing I001 in `cns/graph/query.py`;
+`ruff format --check .` still lists four unrelated pre-existing files.
+v0.9.3 requires reviewed RF mapping before a bilateral real-CNS run.
+
+## Previous stage: v0.8.2 sensory characterization complete; v0.8.3 research branch
 
 The v0.8.1 work is committed in `798e55e` on
-`codex/v0.8.1-physical-feedback` and is under review in PR #1. The v0.8.2
-analysis, test and documentation are on `feat/v0.8.2-sensory-characterization`;
+`codex/v0.8.1-physical-feedback` and was merged in PR #1. The v0.8.2
+analysis, test and documentation were merged in PR #2 from
+`feat/v0.8.2-sensory-characterization`;
 the ignored output `outputs/analysis/sensory_characterization_v3_2026-11-28/`
 is a new immutable research artifact. No v1 graph, LIF, bridge, encoder,
 decoder, scheduler or 20 N·m benchmark file was changed.

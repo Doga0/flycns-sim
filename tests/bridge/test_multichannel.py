@@ -1,0 +1,328 @@
+"""Two physical channels share one synthetic Brian2 connectome and causal clock."""
+
+from dataclasses import asdict
+
+import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+
+from malecns_sim.bridge.closed_loop.channels import (
+    Channel,
+    ChannelRegistry,
+    MultiJointMuJoCoBody,
+)
+from malecns_sim.bridge.closed_loop.clocks import Clocks
+from malecns_sim.bridge.closed_loop.multi_recorder import save_multichannel
+from malecns_sim.bridge.closed_loop.scheduler import ClosedLoopScheduler
+from malecns_sim.bridge.decoder import MotorDecoder
+from malecns_sim.bridge.mapping import MotorMapping
+from malecns_sim.bridge.motor_catalogue import body_actuators
+from malecns_sim.bridge.sensory.body_state import BodyState
+from malecns_sim.bridge.sensory.encoder import SensoryEncoder
+from malecns_sim.bridge.sensory.mapping import SensoryMapping
+from malecns_sim.neural.backends.base import NeuralGraph
+from malecns_sim.neural.backends.brian2_lif import Brian2LIFBackend
+from malecns_sim.simulation.fly import build_fly
+
+
+class TwoJointBody:
+    def __init__(self):
+        self.time_ms = 0.0
+        self.q = {"joint_a": 0.0, "joint_b": 0.0}
+        self.target = dict(self.q)
+        self.applied = []
+
+    def read(self):
+        return {
+            name: BodyState(self.time_ms, name, value, 0.0, self.target[name])
+            for name, value in self.q.items()
+        }
+
+    def advance(self, duration_ms):
+        for name in self.q:
+            self.q[name] += (self.target[name] - self.q[name]) * 0.1
+        self.time_ms += duration_ms
+
+    def apply(self, command):
+        name = command.actuator_name.removeprefix("act_")
+        self.target[name] = command.target
+        self.applied.append((command.t_ms, name, command.target))
+
+    def external_torque_at(self, _t):
+        return 0.0
+
+
+def channel(name, sensory_node, flexor_node, extensor_node):
+    joint = f"joint_{name}"
+    sensory = SensoryMapping(
+        {"sensory_dt_ms": 1.0},
+        (
+            {
+                "name": f"source_{name}",
+                "source": {"joint": joint, "signal": "position"},
+                "nodes": [sensory_node],
+                "encoder": {
+                    "type": "linear_position_encoder_v1",
+                    "min_value": 0.0,
+                    "max_value": 1.0,
+                    "min_rate_hz": 1000.0,
+                    "max_rate_hz": 1000.0,
+                    "gain_mv": 68.75,
+                },
+            },
+        ),
+        ({"node_index": sensory_node, "body_id": sensory_node + 10},),
+        {sensory_node: sensory_node + 10},
+    )
+    motor = MotorMapping(
+        {"control_dt_ms": 10.0},
+        (
+            {
+                "name": name,
+                "body": {
+                    "joint_name": joint,
+                    "actuator_name": f"act_{joint}",
+                    "neutral_position": 0.0,
+                },
+                "groups": {"flexor": [flexor_node], "extensor": [extensor_node]},
+                "decoder": {
+                    "tau_ms": 20.0,
+                    "r0_hz": 0.0,
+                    "rmax_hz": 100.0,
+                    "gain_rad": 0.2,
+                    "extensor_direction": 1,
+                    "max_delta_rad": 0.2,
+                },
+                "minimum": -0.3,
+                "maximum": 0.3,
+            },
+        ),
+        tuple({"node_index": node, "body_id": node + 10} for node in (flexor_node, extensor_node)),
+        {node: node + 10 for node in (2, 3, 4, 5)},
+    )
+    return Channel(name, sensory, motor)
+
+
+def make_run(order=("a", "b"), *, sensory_clamps=(), motor_clamps=(), mode="feedback_on"):
+    channels = {"a": channel("a", 0, 2, 3), "b": channel("b", 1, 4, 5)}
+    registry = ChannelRegistry([channels[name] for name in order], sensory_dt_ms=1, motor_dt_ms=10)
+    # Each sensory cell drives the OTHER channel's extensor through the shared CNS.
+    graph = NeuralGraph(
+        np.arange(10, 16, dtype=np.uint64),
+        np.arange(6, dtype=np.int32),
+        np.array([0, 1], dtype=np.int32),
+        np.array([5, 3], dtype=np.int32),
+        np.array([1000, 1000], dtype=np.uint32),
+        ["acetylcholine"] * 6,
+        {},
+    )
+    neural = Brian2LIFBackend(graph, seed=42)
+    neural.configure_event_input(list(registry.input_gains), list(registry.input_gains.values()))
+    body = TwoJointBody()
+    scheduler = ClosedLoopScheduler(
+        body=body,
+        neural=neural,
+        encoder=registry.encoder(mode="explicit_spikes", seed=42),
+        decoder=MotorDecoder(registry.motor_mapping()),
+        clocks=Clocks(0.1, 0.1, 1, 10),
+        safety={
+            "max_duration_ms": 100,
+            "max_sensory_rate_hz": 2000,
+            "max_motor_rate_hz": 2000,
+            "max_total_spikes_per_ms": 10000,
+        },
+        node_identity={n: n + 10 for n in range(6)},
+        input_gains=registry.input_gains,
+        mode=mode,
+        sensory_clamped_channels=sensory_clamps,
+        motor_clamped_channels=motor_clamps,
+        measure_performance=True,
+    ).run(20)
+    return scheduler
+
+
+def test_cross_channel_routing_order_clamp_and_reproduction(tmp_path):
+    first = make_run()
+    reversed_order = make_run(("b", "a"))
+    repeated = make_run()
+    assert first.status == "COMPLETED"
+    assert first.sensory_events == reversed_order.sensory_events == repeated.sensory_events
+    assert first.neural_spikes == reversed_order.neural_spikes == repeated.neural_spikes
+    assert first.motor_commands == reversed_order.motor_commands == repeated.motor_commands
+    assert {r["node_index"] for r in first.motor_activity} >= {3, 5}
+    assert len(first.sensory_events) == 40
+    assert first.body.q["joint_a"] > 0 and first.body.q["joint_b"] > 0
+    assert all(t >= 10 for t, _, _ in first.body.applied)
+    assert first.drift_max < 1e-7
+    assert first.perf_ms["neural_advance"] > 0
+
+    clamped = make_run(motor_clamps=("a",))
+    assert clamped.body.q["joint_a"] == 0
+    assert clamped.body.q["joint_b"] > 0
+    assert any(r["channel"] == "a" and not r["applied"] for r in clamped.motor_commands)
+    sensory_clamped = make_run(sensory_clamps=("a",))
+    assert sensory_clamped.body.q["joint_b"] == 0
+    assert sensory_clamped.body.q["joint_a"] > 0
+    assert sum(r["injected"] for r in sensory_clamped.sensory_events) == 20
+    global_clamp = make_run(mode="motor_clamp")
+    assert global_clamp.body.q == {"joint_a": 0.0, "joint_b": 0.0}
+    assert not any(r["applied"] for r in global_clamp.motor_commands)
+    report = save_multichannel(
+        tmp_path / "synthetic",
+        first,
+        {"graph": "six-node synthetic"},
+        wall_seconds=1.0,
+        peak_rss_bytes=None,
+    )
+    assert report["channels"] == ["a", "b"]
+    assert (tmp_path / "synthetic" / "channel_timeline.parquet").exists()
+
+
+def test_channel_collision_and_unknown_clamp():
+    a = channel("a", 0, 2, 3)
+    with pytest.raises(ValueError, match="distinct names"):
+        ChannelRegistry((a, a), sensory_dt_ms=1, motor_dt_ms=10)
+    with pytest.raises(ValueError, match="clock"):
+        ChannelRegistry((a,), sensory_dt_ms=2, motor_dt_ms=10)
+    with pytest.raises(ValueError, match="collision"):
+        ChannelRegistry((a, channel("b", 0, 4, 5)), sensory_dt_ms=1, motor_dt_ms=10)
+    b = channel("b", 1, 4, 5)
+    b.motor.channels[0]["body"]["actuator_name"] = "act_joint_a"
+    with pytest.raises(ValueError, match="collision"):
+        ChannelRegistry((a, b), sensory_dt_ms=1, motor_dt_ms=10)
+    second_source = {
+        **a.sensory.channels[0],
+        "name": "source_a_velocity",
+        "nodes": [6],
+    }
+    extra = SensoryMapping(
+        a.sensory.policy,
+        (*a.sensory.channels, second_source),
+        a.sensory.rows,
+        a.sensory.sensory_identity,
+    )
+    registry = ChannelRegistry((Channel("a", extra, a.motor),), sensory_dt_ms=1, motor_dt_ms=10)
+    assert set(registry.input_gains) == {0, 6}
+
+
+def test_one_channel_router_matches_existing_encoder_and_scheduler():
+    single = channel("a", 0, 2, 3)
+    registry = ChannelRegistry((single,), sensory_dt_ms=1, motor_dt_ms=10)
+    graph = NeuralGraph(
+        np.arange(10, 14, dtype=np.uint64),
+        np.arange(4, dtype=np.int32),
+        np.array([0], dtype=np.int32),
+        np.array([3], dtype=np.int32),
+        np.array([1000], dtype=np.uint32),
+        ["acetylcholine"] * 4,
+        {},
+    )
+
+    def run(multi):
+        neural = Brian2LIFBackend(graph, seed=42)
+        neural.configure_event_input([0], [68.75])
+        body = TwoJointBody()
+        body.q = {"joint_a": 0.0}
+        body.target = dict(body.q)
+        if not multi:
+            body.read = lambda: next(iter(TwoJointBody.read(body).values()))
+        scheduler = ClosedLoopScheduler(
+            body=body,
+            neural=neural,
+            encoder=(
+                registry.encoder(mode="explicit_spikes", seed=42)
+                if multi
+                else SensoryEncoder(single.sensory, mode="explicit_spikes", seed=42)
+            ),
+            decoder=MotorDecoder(registry.motor_mapping()),
+            clocks=Clocks(0.1, 0.1, 1, 10),
+            safety={
+                "max_duration_ms": 100,
+                "max_sensory_rate_hz": 2000,
+                "max_motor_rate_hz": 2000,
+                "max_total_spikes_per_ms": 10000,
+            },
+            node_identity={n: n + 10 for n in range(4)},
+            input_gains={0: 68.75},
+        ).run(20)
+        return scheduler
+
+    legacy, multi = run(False), run(True)
+    assert legacy.status == multi.status == "COMPLETED"
+    assert legacy.sensory_events == multi.sensory_events
+    assert legacy.neural_spikes == multi.neural_spikes
+    assert legacy.body_states == multi.body_states
+    for old, new in zip(legacy.motor_commands, multi.motor_commands):
+        assert all(old[key] == value for key, value in new.items() if key != "channel")
+
+
+def test_two_real_mujoco_joints_with_one_synthetic_cns():
+    sim = build_fly()
+    inventory = body_actuators(sim)
+    names = {
+        "a": "fly/lf_trochanterfemur-lf_tibia-pitch-position",
+        "b": "fly/rf_trochanterfemur-rf_tibia-pitch-position",
+    }
+    channels = []
+    for name, actuator_name in names.items():
+        item = channel(
+            name, 0 if name == "a" else 1, 2 if name == "a" else 4, 3 if name == "a" else 5
+        )
+        body = asdict(inventory[actuator_name])
+        item.motor.channels[0]["body"] = body
+        item.motor.channels[0]["minimum"] = body["neutral_position"] - 0.3
+        item.motor.channels[0]["maximum"] = body["neutral_position"] + 0.3
+        item.sensory.channels[0]["source"]["joint"] = body["joint_name"]
+        channels.append(item)
+    registry = ChannelRegistry(channels, sensory_dt_ms=1, motor_dt_ms=10)
+    graph = NeuralGraph(
+        np.arange(10, 16, dtype=np.uint64),
+        np.arange(6, dtype=np.int32),
+        np.array([0, 1], dtype=np.int32),
+        np.array([5, 3], dtype=np.int32),
+        np.array([1000, 1000], dtype=np.uint32),
+        ["acetylcholine"] * 6,
+        {},
+    )
+    neural = Brian2LIFBackend(graph, seed=42)
+    neural.configure_event_input(list(registry.input_gains), list(registry.input_gains.values()))
+    clocks = Clocks(0.1, 0.1, 1, 10)
+    safety = {
+        "max_duration_ms": 100,
+        "max_abs_joint_offset_rad": 1,
+        "max_abs_velocity_rad_s": 1000,
+        "max_sensory_rate_hz": 2000,
+        "max_motor_rate_hz": 2000,
+        "max_total_spikes_per_ms": 10000,
+    }
+    body = MultiJointMuJoCoBody(sim, registry, clocks, safety)
+    scheduler = ClosedLoopScheduler(
+        body=body,
+        neural=neural,
+        encoder=registry.encoder(mode="explicit_spikes", seed=42),
+        decoder=MotorDecoder(registry.motor_mapping()),
+        clocks=clocks,
+        safety=safety,
+        node_identity={n: n + 10 for n in range(6)},
+        input_gains=registry.input_gains,
+    ).run(20)
+    assert scheduler.status == "COMPLETED"
+    assert set(body.read()) == set(registry.joints.values())
+    assert {row["actuator_name"] for row in scheduler.motor_commands} == set(names.values())
+    assert all(row["end_ms"] == scheduler.time_ms for row in scheduler.channel_timeline[-2:])
+
+
+def test_feedback_off_records_typed_empty_events(tmp_path):
+    scheduler = make_run(mode="feedback_off")
+    assert scheduler.status == "COMPLETED"
+    save_multichannel(
+        tmp_path / "off",
+        scheduler,
+        {"graph": "six-node synthetic"},
+        wall_seconds=1.0,
+        peak_rss_bytes=None,
+    )
+    events = pq.read_table(tmp_path / "off" / "sensory_events.parquet")
+    assert events.num_rows == 0
+    assert events.schema.field("body_id").type == pa.uint64()

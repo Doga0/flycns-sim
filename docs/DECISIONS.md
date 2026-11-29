@@ -203,3 +203,16 @@ New decisions: append an entry with date, evidence, rationale, trade-offs.
   encoder and 20 N·m v0.8.1 benchmark.
 - **Trade-off:** this delays subtype-aware coupling, but keeps an anatomical analogy
   and a model motor effect from becoming unsupported biological parameters.
+
+### D21. Multi-channel engineering can proceed without sensory calibration (2026-11-28)
+- **Decided by:** the owner in the project chat. v0.8.3 remains an independent
+  research branch; v0.9.1–v0.9.2 develop shared-clock orchestration.
+- **Decision:** retain one persistent Brian2 network and one MuJoCo body. A
+  sorted registry validates explicit joint channels and rejects shared sensory
+  nodes, motor nodes, joints and actuators. Per-channel clamps suppress event
+  injection or command application. The v0.8.1 runner/profiles stay intact.
+- **Evidence:** synthetic cross-channel graph tests and an exact 20 ms single-LF
+  regression against the old runner. No RF anatomical mapping is reviewed.
+- **Trade-off:** an active channel currently pairs one motor joint with one or
+  more sensory channels for that joint. Standalone sensory/motor channels and
+  simultaneous multi-joint loads remain future extensions.

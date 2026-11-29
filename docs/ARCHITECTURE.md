@@ -116,7 +116,7 @@ Sensory direction (body → CNS), `bridge/sensory/`:
 | `sensory/replay.py` | Offline: drive the body through a keyframed trajectory, encode, run full-CNS LIF |
 | `sensory/validate.py` | Mapping/run validation, Windows/Docker comparison |
 
-### `bridge/closed_loop/`: causal orchestration and physical probe (v0.7–v0.8.1)
+### `bridge/closed_loop/`: causal orchestration (v0.7–v0.9)
 
 | File | Responsibility |
 | --- | --- |
@@ -128,12 +128,17 @@ Sensory direction (body → CNS), `bridge/sensory/`:
 | `closed_loop/perturbation.py` | `JointTorque`: named hinge, time-only step or ramp-hold-release torque, applied through MuJoCo `qfrc_applied` each physics step |
 | `closed_loop/load_sweep.py` | Physics-only amplitude calibration; records actual joint displacement and nominal v1 encoder rate |
 | `closed_loop/seed_report.py` | Aggregate declared seed runs read-only; require matching profiles and refuse missing/repeated seeds |
+| `closed_loop/channels.py` | Sorted channel registry, collision checks and joint-state routing around one neural/body state |
+| `closed_loop/multi_runner.py` | Resolve active channel artifacts, then run one full CNS and one MuJoCo body |
+| `closed_loop/multi_recorder.py` | Shared and per-channel traces, provenance hashes and performance measurements |
 
 Config: `configs/closed_loop/lf_tibia_v1.yaml` (200 ms, seed 42, Poisson encoder,
 `control_and_sensory` monitor, +0.20 rad initial tibia offset, safety limits).
 The separate `lf_tibia_load_v2.yaml` retains the v1 graph, LIF, encoder and decoder
 profiles but adds a 1000 ms external load experiment. `motor_clamp` encodes and injects
 sensory events and decodes motor spikes while withholding actuator application.
+The separate `multichannel_lf_v1.yaml` is a no-load architecture probe with LF
+enabled and RF disabled pending explicit mapping. See [multichannel.md](multichannel.md).
 
 ### `analysis/`: read-only diagnostics (v0.7.x and v0.8.2)
 

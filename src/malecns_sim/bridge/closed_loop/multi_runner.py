@@ -1,0 +1,171 @@
+"""Run reviewed channels in one full-CNS Brian2 network and one MuJoCo body."""
+
+import argparse
+import json
+from pathlib import Path
+from time import perf_counter
+
+import mujoco
+import numpy as np
+import yaml
+
+from malecns_sim.bridge.closed_loop.channels import Channel, ChannelRegistry, MultiJointMuJoCoBody
+from malecns_sim.bridge.closed_loop.clocks import Clocks, steps
+from malecns_sim.bridge.closed_loop.multi_recorder import save_multichannel
+from malecns_sim.bridge.closed_loop.runner import body_fingerprint, digest
+from malecns_sim.bridge.closed_loop.scheduler import ClosedLoopScheduler
+from malecns_sim.bridge.decoder import MotorDecoder
+from malecns_sim.bridge.sensory.validate import validate_mapping as validate_sensory
+from malecns_sim.bridge.store import stage_output
+from malecns_sim.bridge.validate import validate_mapping as validate_motor
+from malecns_sim.cns.graph.store import CNSGraph, file_hashes
+from malecns_sim.cns.graph.validate import validate_graph
+from malecns_sim.io.catalogue import IOCatalog
+from malecns_sim.io.validate import validate_catalogue
+from malecns_sim.neural.backends.base import NeuralGraph
+from malecns_sim.neural.backends.brian2_lif import Brian2LIFBackend
+from malecns_sim.neural.config import load_config
+from malecns_sim.simulation.fly import build_fly
+
+
+def run_experiment(config, output):
+    """Resolve every active mapping before creating one shared persistent CNS."""
+    output = Path(output)
+    if output.exists():
+        raise FileExistsError(output)
+    if config.get("version") != "closed-loop-multichannel-v1":
+        raise ValueError("Unknown multi-channel configuration")
+    clocks = Clocks(**config["clocks"])
+    duration = float(config["duration_ms"])
+    steps(duration, clocks.motor_dt_ms)
+    safety = config["safety"]
+    if duration > safety["max_duration_ms"]:
+        raise ValueError("Duration exceeds engineering safety guard")
+    lif = load_config(config["lif_config"])
+    if digest(lif.to_dict()) != config["expected_lif_config_sha256"]:
+        raise ValueError("LIF config differs from reviewed expected hash")
+    if lif.dt_ms != clocks.neural_dt_ms:
+        raise ValueError("LIF and scheduler clocks differ")
+    graph_path, catalogue_path = Path(config["graph"]), Path(config["catalogue"])
+    validate_catalogue(catalogue_path, graph_path)
+    catalogue = IOCatalog.load(catalogue_path)
+    sim = build_fly()
+    if sim.model.opt.timestep * 1000 != clocks.physics_dt_ms:
+        raise ValueError("Body and scheduler clocks differ")
+    graph_hash = file_hashes(graph_path / "manifest.json")
+    catalogue_hash = file_hashes(catalogue_path / "manifest.json")
+    channels, mapping_hashes = [], {}
+    for item in config["channels"]:
+        if not item.get("enabled", True):
+            if item.get("sensory_mapping") or item.get("motor_mapping"):
+                raise ValueError("Disabled channel must not carry active mappings")
+            continue
+        if not item.get("sensory_mapping") or not item.get("motor_mapping"):
+            raise ValueError("Active channel needs explicit sensory and motor mappings")
+        motor = validate_motor(item["motor_mapping"], catalogue, sim)
+        sensory = validate_sensory(item["sensory_mapping"], catalogue, sim)
+        for path in (item["motor_mapping"], item["sensory_mapping"]):
+            manifest = json.loads((Path(path) / "manifest.json").read_text(encoding="utf-8"))
+            if (
+                manifest["graph_manifest"] != graph_hash
+                or manifest["catalogue_manifest"] != catalogue_hash
+            ):
+                raise ValueError("Cross-channel graph/catalogue provenance mismatch")
+        channels.append(Channel(item["id"], sensory, motor))
+        mapping_hashes[item["id"]] = {
+            "motor": file_hashes(Path(item["motor_mapping"]) / "manifest.json"),
+            "sensory": file_hashes(Path(item["sensory_mapping"]) / "manifest.json"),
+            "evidence_level": item["evidence_level"],
+        }
+    registry = ChannelRegistry(
+        channels, sensory_dt_ms=clocks.sensory_dt_ms, motor_dt_ms=clocks.motor_dt_ms
+    )
+    if config["encoder_mode"] not in {"poisson", "explicit_spikes"}:
+        raise ValueError("Unknown sensory event mode")
+    mode = config.get("mode", "feedback_on")
+    if mode not in {"feedback_on", "feedback_off", "sensory_clamp", "motor_clamp"}:
+        raise ValueError("Unknown closed-loop mode")
+    body_hash = body_fingerprint(sim.model)
+    body = MultiJointMuJoCoBody(sim, registry, clocks, safety)
+    for name, offset in config.get("initial_offsets_rad", {}).items():
+        if name not in registry.joints or not np.isfinite(offset):
+            raise ValueError("Unknown/nonfinite initial channel offset")
+        reader = body.readers[registry.joints[name]]
+        sim.data.qpos[reader.qpos_address] += offset
+    mujoco.mj_forward(sim.model, sim.data)
+    body.read()
+    provenance = {
+        "schema": 1,
+        "config": config,
+        "config_sha256": digest(config),
+        "graph_manifest": graph_hash,
+        "catalogue_manifest": catalogue_hash,
+        "lif_config_sha256": digest(lif.to_dict()),
+        "body_model_sha256": body_hash,
+        "mapping_manifests": mapping_hashes,
+        "shared_neural_networks": 1,
+        "shared_physics_bodies": 1,
+        "causal_order": (
+            "read/encode at t; advance neural and old-target physics; decode/apply at boundary"
+        ),
+    }
+    with CNSGraph.load(graph_path) as stored, stage_output(output) as stage:
+        validate_graph(stored)
+        graph = NeuralGraph.from_graph(stored)
+        if not np.array_equal(graph.node_indices, np.arange(len(graph.body_ids))):
+            raise ValueError("Closed loop requires full graph node identity")
+        motor_mapping = registry.motor_mapping()
+        monitored = sorted(
+            set(registry.input_gains) | {r["node_index"] for r in motor_mapping.rows}
+        )
+        neural = Brian2LIFBackend(graph, lif, seed=config["seed"], spike_record_nodes=monitored)
+        neural.configure_event_input(
+            list(registry.input_gains), list(registry.input_gains.values())
+        )
+        identity = {int(n): int(b) for n, b in zip(graph.node_indices, graph.body_ids)}
+        try:
+            import psutil
+        except ImportError:
+            psutil = None
+        process = None if psutil is None else psutil.Process()
+        peak = [None if process is None else process.memory_info().rss]
+
+        def sample(_t):
+            if process is not None:
+                peak[0] = max(peak[0], process.memory_info().rss)
+
+        scheduler = ClosedLoopScheduler(
+            body=body,
+            neural=neural,
+            encoder=registry.encoder(mode=config["encoder_mode"], seed=config["seed"]),
+            decoder=MotorDecoder(motor_mapping),
+            clocks=clocks,
+            safety=safety,
+            node_identity=identity,
+            input_gains=registry.input_gains,
+            mode=mode,
+            sensory_clamped_channels=config.get("sensory_clamped_channels", ()),
+            motor_clamped_channels=config.get("motor_clamped_channels", ()),
+            on_sample=sample,
+            measure_performance=True,
+        )
+        began = perf_counter()
+        scheduler.run(duration)
+        elapsed = perf_counter() - began
+        report = save_multichannel(
+            stage / "run", scheduler, provenance, wall_seconds=elapsed, peak_rss_bytes=peak[0]
+        )
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
+    print(json.dumps(run_experiment(config, args.output), indent=2))
+
+
+if __name__ == "__main__":
+    main()

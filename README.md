@@ -1,4 +1,20 @@
-# malecns-sim — v0.8.2 sensory interface research
+# malecns-sim — v0.9 multi-channel architecture
+
+The v0.9.1–v0.9.2 engineering path runs reviewed joint channels on one CNS and
+one MuJoCo body. The example enables LF tibia only; RF stays disabled until
+its anatomical mappings are reviewed:
+
+```powershell
+uv run --frozen python -m malecns_sim.bridge.closed_loop.multi_runner `
+    --config configs/closed_loop/multichannel_lf_v1.yaml `
+    --output outputs/closed_loop/my_multichannel_probe
+```
+
+Use a new output directory for each run. See the [multi-channel guide](docs/multichannel.md)
+for routing, clamps, provenance and measured regression results. The original
+v0.8.1 physical feedback protocol remains the LF benchmark.
+
+## v0.8.2 sensory interface research
 
 v0.8.2 catalogues the 23 LF chordotonal sensory cells without changing the
 validated physical feedback model. With the I/O catalogue and prior pathway
