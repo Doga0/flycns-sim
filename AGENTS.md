@@ -34,11 +34,11 @@ Read this file fully before changing anything.
   a result, choose a "lucky" seed, inject artificial motor spikes into real-data runs, or
   relabel other motor cells to make an acceptance gate pass. New mappings use explicit,
   reviewed body IDs in a versioned YAML profile. See DECISIONS.md D5–D8.
-- **Current phase is v0.8.2 sensory characterization.** v0.8.1 physical feedback
-  validation is complete; the owner closed v0.7 at `0.7.0.dev0`. Do not tag `0.7.0`
-  or change the v1 graph, LIF, mappings, encoder or decoder to force an effect.
-  Type-level hook/claw labels are not measured cell-level tuning. See
-  DECISIONS.md D19–D20 and ROADMAP §4.
+- **Current phase is v0.9.1–v0.9.2 multi-channel architecture.** v0.8.1 physical
+  feedback and v0.8.2 sensory audit are complete; v0.8.3 continues as an
+  independent research branch. Do not tag v0.7 `0.7.0`, change v1 graph, LIF,
+  mappings, encoder or decoder to force an effect, or invent RF mappings.
+  See DECISIONS.md D19–D21 and ROADMAP §4.
 - **Label assumptions.** Engineering conventions (decoder gains, encoder transfer functions,
   actuator bounds, safety guards) are labeled as such in configs and reports. Do not
   describe them as biological facts.

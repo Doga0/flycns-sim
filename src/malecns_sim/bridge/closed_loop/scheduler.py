@@ -1,5 +1,7 @@
 """Causal ticks: observe, encode, advance both systems, then apply next-window command."""
 
+from time import perf_counter
+
 import mujoco
 import numpy as np
 import pyarrow as pa
@@ -79,6 +81,9 @@ class ClosedLoopScheduler:
         mode="feedback_on",
         recorded_motor=(),
         on_sample=None,
+        sensory_clamped_channels=(),
+        motor_clamped_channels=(),
+        measure_performance=False,
     ):
         if mode not in {
             "feedback_on",
@@ -94,8 +99,35 @@ class ClosedLoopScheduler:
         self.node_identity, self.input_gains = node_identity, input_gains
         self.recorded_motor = list(recorded_motor)
         self.on_sample = on_sample
+        self.sensory_clamped_channels = frozenset(sensory_clamped_channels)
+        self.motor_clamped_channels = frozenset(motor_clamped_channels)
+        self.channel_by_actuator = {
+            c["body"]["actuator_name"]: c["name"] for c in decoder.mapping.channels
+        }
+        self.source_by_joint = {
+            c.motor.channels[0]["body"]["joint_name"]: {s["name"] for s in c.sensory.channels}
+            for c in getattr(encoder, "channels", ())
+        }
+        known_sensory = getattr(encoder, "channel_names", None)
+        if known_sensory is not None and not self.sensory_clamped_channels <= known_sensory:
+            raise ValueError("Unknown sensory clamp channel")
+        if not self.motor_clamped_channels <= set(self.channel_by_actuator.values()):
+            raise ValueError("Unknown motor clamp channel")
         self.body_states, self.sensory_activity, self.sensory_events = [], [], []
         self.neural_spikes, self.motor_activity, self.motor_commands, self.timeline = [], [], [], []
+        self.channel_timeline = []
+        self.measure_performance = measure_performance
+        self.perf_ms = {
+            name: 0.0
+            for name in (
+                "body_read",
+                "sensory_encode",
+                "neural_advance",
+                "physics_advance",
+                "motor_decode_apply",
+                "recording",
+            )
+        }
         self.status, self.reason = "COMPLETED", None
         self.time_ms, self.drift_max = 0.0, 0.0
 
@@ -109,12 +141,19 @@ class ClosedLoopScheduler:
         try:
             self.clocks.check(0, self.neural.time_ms, self.body.time_ms)
             for tick in range(count):
+                tick_start = perf_counter() if self.measure_performance else 0.0
                 start = tick * self.clocks.sensory_dt_ms
                 end = (tick + 1) * self.clocks.sensory_dt_ms
                 state = self.body.read()
-                self.body_states.append(state.to_dict())
+                if self.measure_performance:
+                    self.perf_ms["body_read"] += (perf_counter() - tick_start) * 1000
+                multichannel = isinstance(state, dict)
+                self.body_states.extend(
+                    [s.to_dict() for s in state.values()] if multichannel else [state.to_dict()]
+                )
                 if self.on_sample is not None:
                     self.on_sample(start)
+                phase = perf_counter() if self.measure_performance else 0.0
                 activity, events = [], []
                 if self.mode not in {"feedback_off", "motor_only"}:
                     sensory = self.encoder.encode(state, start, end)
@@ -133,11 +172,21 @@ class ClosedLoopScheduler:
                             raise ValueError("Unmapped/future sensory event")
                         event["body_id"] = self.node_identity[event["node_index"]]
                         event["body_sample_t_ms"] = start
-                        event["injected"] = self.mode != "sensory_clamp"
+                        event["injected"] = (
+                            self.mode != "sensory_clamp"
+                            and getattr(self.encoder, "channel_by_source", {}).get(
+                                event["source_channel"], event["source_channel"]
+                            )
+                            not in self.sensory_clamped_channels
+                        )
                     self.sensory_activity.extend(activity)
                     self.sensory_events.extend(events)
                     if self.mode != "sensory_clamp":
-                        self.neural.inject_events(events)
+                        self.neural.inject_events([e for e in events if e["injected"]])
+                if self.measure_performance:
+                    now = perf_counter()
+                    self.perf_ms["sensory_encode"] += (now - phase) * 1000
+                    phase = now
                 before = self.neural.total_spikes
                 self.neural.advance(self.clocks.sensory_dt_ms)
                 total = self.neural.total_spikes - before
@@ -157,11 +206,17 @@ class ClosedLoopScheduler:
                 self.motor_activity.extend(motors)
                 accumulator.extend(motors)
                 # Physics must consume the OLD target throughout [start,end).
+                if self.measure_performance:
+                    self.perf_ms["neural_advance"] += (perf_counter() - phase) * 1000
+                phase = perf_counter() if self.measure_performance else 0.0
                 self.body.advance(self.clocks.sensory_dt_ms)
+                if self.measure_performance:
+                    self.perf_ms["physics_advance"] += (perf_counter() - phase) * 1000
                 drift = self.clocks.check(end, self.neural.time_ms, self.body.time_ms)
                 self.drift_max = max(self.drift_max, drift)
                 self.time_ms = end
                 if (tick + 1) % interval == 0:
+                    phase = perf_counter() if self.measure_performance else 0.0
                     window_start = end - self.clocks.motor_dt_ms
                     counts = {}
                     for row in accumulator:
@@ -176,23 +231,51 @@ class ClosedLoopScheduler:
                     )
                     accumulator = []
                     for command in commands:
-                        applied = self.mode not in {
-                            "feedback_off",
-                            "sensory_clamp",
-                            "motor_clamp",
-                            "sensory_only",
-                        }
+                        channel = self.channel_by_actuator[command.actuator_name]
+                        applied = (
+                            self.mode
+                            not in {
+                                "feedback_off",
+                                "sensory_clamp",
+                                "motor_clamp",
+                                "sensory_only",
+                            }
+                            and channel not in self.motor_clamped_channels
+                        )
                         if applied:
                             self.body.apply(command)
-                        self.motor_commands.append(
+                        record = {
+                            **command.to_dict(),
+                            "window_start_ms": window_start,
+                            "window_end_ms": end,
+                            "applied": applied,
+                        }
+                        if multichannel:
+                            record["channel"] = channel
+                        self.motor_commands.append(record)
+                        last_rates = (command.flexor_rate_hz, command.extensor_rate_hz)
+                    if self.measure_performance:
+                        self.perf_ms["motor_decode_apply"] += (perf_counter() - phase) * 1000
+                phase = perf_counter() if self.measure_performance else 0.0
+                if multichannel:
+                    for joint, sample in state.items():
+                        self.channel_timeline.append(
                             {
-                                **command.to_dict(),
-                                "window_start_ms": window_start,
-                                "window_end_ms": end,
-                                "applied": applied,
+                                "t_ms": start,
+                                "end_ms": end,
+                                "joint_name": joint,
+                                "q": sample.joint_position_rad,
+                                "qvel": sample.joint_velocity_rad_s,
+                                "target": sample.actuator_target_rad,
+                                "sensory_rate_hz": sum(
+                                    r["rate_hz"] for r in activity if r["joint"] == joint
+                                ),
+                                "sensory_events": sum(
+                                    r["source_channel"] in self.source_by_joint[joint]
+                                    for r in events
+                                ),
                             }
                         )
-                        last_rates = (command.flexor_rate_hz, command.extensor_rate_hz)
                 self.timeline.append(
                     {
                         "t_ms": start,
@@ -200,19 +283,26 @@ class ClosedLoopScheduler:
                         "scheduler_time_ms": end,
                         "neural_time_ms": self.neural.time_ms,
                         "physics_time_ms": self.body.time_ms,
-                        "q": state.joint_position_rad,
-                        "qvel": state.joint_velocity_rad_s,
-                        "target": state.actuator_target_rad,
+                        "q": None if multichannel else state.joint_position_rad,
+                        "qvel": None if multichannel else state.joint_velocity_rad_s,
+                        "target": None if multichannel else state.actuator_target_rad,
                         "external_torque_nm": self.body.external_torque_at(start),
                         "sensory_rate_hz": sum(r["rate_hz"] for r in activity),
                         "sensory_events": len(events),
                         "injected_events": sum(r["injected"] for r in events),
                         "cns_spikes": total,
-                        "flexor_rate_hz": last_rates[0],
-                        "extensor_rate_hz": last_rates[1],
+                        "flexor_rate_hz": None if multichannel else last_rates[0],
+                        "extensor_rate_hz": None if multichannel else last_rates[1],
                     }
                 )
-            self.body_states.append(self.body.read().to_dict())
+                if self.measure_performance:
+                    self.perf_ms["recording"] += (perf_counter() - phase) * 1000
+            final = self.body.read()
+            self.body_states.extend(
+                [s.to_dict() for s in final.values()]
+                if isinstance(final, dict)
+                else [final.to_dict()]
+            )
             if self.on_sample is not None:
                 self.on_sample(self.time_ms)
         except (SafetyLimit, FloatingPointError, RuntimeError) as exc:
