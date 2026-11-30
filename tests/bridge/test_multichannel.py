@@ -14,6 +14,7 @@ from malecns_sim.bridge.closed_loop.channels import (
 )
 from malecns_sim.bridge.closed_loop.clocks import Clocks
 from malecns_sim.bridge.closed_loop.multi_recorder import save_multichannel
+from malecns_sim.bridge.closed_loop.perturbation import JointTorque
 from malecns_sim.bridge.closed_loop.scheduler import ClosedLoopScheduler
 from malecns_sim.bridge.decoder import MotorDecoder
 from malecns_sim.bridge.mapping import MotorMapping
@@ -296,7 +297,22 @@ def test_two_real_mujoco_joints_with_one_synthetic_cns():
         "max_motor_rate_hz": 2000,
         "max_total_spikes_per_ms": 10000,
     }
-    body = MultiJointMuJoCoBody(sim, registry, clocks, safety)
+    loads = [
+        JointTorque.from_config(
+            {
+                "type": "step_torque",
+                "joint": joint,
+                "amplitude_nm": amplitude,
+                "start_ms": 0.0,
+                "hold_duration_ms": 10.0,
+            },
+            sim.model,
+        )
+        for joint, amplitude in zip(registry.joints.values(), (1.0, -2.0))
+    ]
+    with pytest.raises(ValueError, match="Duplicate external torque"):
+        MultiJointMuJoCoBody(sim, registry, clocks, safety, [loads[0], loads[0]])
+    body = MultiJointMuJoCoBody(sim, registry, clocks, safety, loads)
     scheduler = ClosedLoopScheduler(
         body=body,
         neural=neural,
@@ -311,6 +327,8 @@ def test_two_real_mujoco_joints_with_one_synthetic_cns():
     assert set(body.read()) == set(registry.joints.values())
     assert {row["actuator_name"] for row in scheduler.motor_commands} == set(names.values())
     assert all(row["end_ms"] == scheduler.time_ms for row in scheduler.channel_timeline[-2:])
+    assert {row["external_torque_nm"] for row in scheduler.channel_timeline[:2]} == {1.0, -2.0}
+    assert not np.any(sim.data.qfrc_applied)
 
 
 def test_feedback_off_records_typed_empty_events(tmp_path):

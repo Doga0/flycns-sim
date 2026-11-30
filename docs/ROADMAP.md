@@ -12,9 +12,13 @@ v0.8.2  sensory interface characterization (research catalogue complete)
 v0.8.3  subtype-aware sensory interface     (deferred pending cell-level evidence)
 v0.9.1  multi-channel scheduler            (engineering architecture)
 v0.9.2  synthetic cross-channel validation  (before bilateral MaleCNS)
-v0.9.3  bilateral MaleCNS loop              (needs reviewed RF mappings)
-v0.10   six-leg embodiment
-v0.11   functional behavior benchmarks
+v0.9.3  bilateral MaleCNS loop              (engineering complete; RF motor target unmet)
+v0.9.4  runtime profiling                   (initialization versus steady-state benchmark)
+v0.10.1 six-leg motor interface
+v0.10.2 six-leg sensory feedback
+v0.10.3 standing and posture
+v0.11.1 reference locomotion
+v0.11.2 CNS-driven locomotion
 v1.0    general experimental platform
 v1.x    learning and performance work
 ```
@@ -92,8 +96,13 @@ Windows and Docker full suites each passed 139 tests. See [closed-loop.md](close
 - **v0.9.1–v0.9.2 multi-channel architecture:** shared neural/body state, stable
   routing, per-channel clamps, collision checks, provenance and synthetic
   cross-channel validation. See [multichannel.md](multichannel.md).
-- **v0.9.3 bilateral MaleCNS loop:** require reviewed RF sensory/motor body IDs.
-  Compare unilateral/bilateral effects without assuming RF motor activation.
+- **v0.9.3 bilateral MaleCNS loop:** engineering validation complete: RF 7 motor /
+  13 sensory cells, full LF load regression, 11 real-CNS trials, clamps and
+  Windows/Docker bilateral reproduction. Direct LF effect passed; direct RF
+  motor activation failed under the fixed model. See [bilateral.md](bilateral.md).
+- **v0.9.4 runtime profiling:** next; measure 20/100/500/1000/5000 ms runs and
+  separate construction, first advance, sustained neural/physics time and
+  recording. Do not replace the neural engine before measurements.
 - **Contact/load sensing:** deferred beyond the first multi-channel scheduler.
 - **v0.10 six-leg embodiment:** simultaneous neural and body channels.
 - **v0.11 behavior benchmarks:** resistance, posture and coordination; no assumed gait.

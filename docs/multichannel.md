@@ -30,8 +30,12 @@ body states, sensory activity/events, neural spikes, motor activity/commands,
 provenance and a report. The report separates per-channel counts from global
 counts. Wall time, phase times, sampled peak process RSS and real-time factor
 are **performance measurements**, not deterministic simulation results.
-`recording` phase time covers per-tick timeline creation; Parquet writing is
-included in wall time only. These figures are machine dependent.
+`recording` phase time covers per-tick timeline creation. `wall_seconds`
+measures scheduler execution only; v0.9.3 adds a separate
+`serialization_seconds` for writing tables/provenance. Graph/model/network
+construction and replay compression are outside scheduler wall time; Brian2
+setup performed inside the first advance is included. These figures are
+machine dependent.
 
 ## Validation on 2026-11-28
 

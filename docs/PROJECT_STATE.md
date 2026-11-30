@@ -1,13 +1,61 @@
 # Project state
 
-Last verified: **2026-11-28**, for the v0.9.1–v0.9.2 architecture work. Earlier
+Last verified: **2026-11-30**, for the v0.9.3 bilateral results and documentation. Earlier
 v0.7.x evidence below is retained as historical context; verify git and artifacts before
 relying on it.
 
 Legend: **[verified]** checked during this audit; **[recorded]** stated in repo docs or
 saved artifacts but not re-run; **[inferred]** reasoned from evidence; **[unknown]**.
 
-## Current stage: v0.9.1–v0.9.2 multi-channel architecture
+## Current stage: v0.9.3 engineering validation complete; RF motor target not met
+
+**v0.9.3 work (finished on `feat/v0.9.3-bilateral`):** reused `JointTorque`
+for multi-joint loads, added LF physical regression comparison, RF explicit
+profiles (7 motor / 13 sensory cells), an independent signed RF physics load
+sweep, a gated bilateral experiment matrix, and recorded-state offline replay.
+The LF-only four-condition 1000 ms regression completed under
+`outputs/closed_loop/multichannel_lf_load_regression_2026-11-29/`.
+All six compared tables in all four conditions match the old reference;
+peak physical effect is 0.0424914399945413 rad. The gate report is
+`outputs/closed_loop/multichannel_lf_physical_gate_2026-11-29.json`.
+The first bilateral Windows seed-42 run reached 1000 ms but failed its final
+directory rename with WinError 5; old staging cleanup removed that run's data.
+No physical result is claimed from it. A tested writer fix now retries
+publication and retains completed staging on persistent failure (D23).
+The unchanged-seed repeat completed successfully under
+`outputs/closed_loop/bilateral_windows_seed42_retry_2026-11-29/`.
+The Docker matrix is under
+`outputs/closed_loop/bilateral_matrix_docker_seed42_2026-11-29/`.
+All 11 declared Linux trials completed with zero MuJoCo warnings and maximum
+clock drift 9.45e-11 ms. The bilateral trial injected events from both sources
+in 366 windows: LF had 1216 sensory events, 3 mapped motor spikes and 51
+applied nonneutral commands; RF had 732 sensory events, zero mapped motor
+spikes and zero nonneutral commands. LF's effect against its own motor clamp
+was 0.0442003 rad; RF's was zero. RF's 0.00192482 rad difference against global
+feedback-off is mechanical coupling from LF actuation, not direct RF motor
+control. Both global clamps and LF sensory/motor clamps restore matched-load
+feedback-off trajectories exactly. RF sensory clamp preserves the mapped motor
+spike train. Cross-channel motor coordination was not demonstrated.
+The Windows/Docker bilateral comparison passed exact discrete traces and
+continuous state tolerances. Reports:
+`outputs/closed_loop/bilateral_functional_report_2026-11-29.json` and
+`outputs/closed_loop/bilateral_windows_docker_compare_2026-11-29.json`.
+RF calibration is in `outputs/closed_loop/rf_tibia_load_calibration_2026-11-29/`.
+See [bilateral.md](bilateral.md). The engineering milestone is complete;
+the direct RF CNS motor response remains an unsuccessful functional target.
+The final v0.9.3 full Windows suite returned **150 passed, 0 failed, 0 skipped,
+20 third-party warnings** in 312.86 s (`python -m pytest -q -p
+no:cacheprovider -o log_cli=false`), including the publication durability fix.
+The final focused Docker tests returned **10 passed**, 18 warnings in 35.60 s
+(multi-channel, RF mapping, regression gate, publication durability and
+replay seek tests; exact command in [bilateral.md](bilateral.md)). The RF mapping and regression negative
+tests also passed. The changes are on `feat/v0.9.3-bilateral` for review.
+The offline viewer has synchronized body/telemetry playback and seek/pause;
+saved-state rendering and its headless interaction test passed. Native GUI
+interaction was not manually verified. Next: v0.9.4 runtime profiling;
+retain the RF negative result and frozen scientific profiles.
+
+## Previous stage: v0.9.1–v0.9.2 architecture
 
 The owner moved multi-channel engineering ahead of subtype sensory modelling.
 v0.8.3 remains a separate evidence-gathering branch. The v0.9 work is on

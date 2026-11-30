@@ -131,6 +131,11 @@ Sensory direction (body → CNS), `bridge/sensory/`:
 | `closed_loop/channels.py` | Sorted channel registry, collision checks and joint-state routing around one neural/body state |
 | `closed_loop/multi_runner.py` | Resolve active channel artifacts, then run one full CNS and one MuJoCo body |
 | `closed_loop/multi_recorder.py` | Shared and per-channel traces, provenance hashes and performance measurements |
+| `closed_loop/regression.py` | Exact discrete LF load comparison against the frozen v0.8.1 reference |
+| `closed_loop/bilateral.py` | Gated real-data baseline/unilateral/bilateral and per-channel clamp matrix |
+| `closed_loop/bilateral_report.py` | Read-only functional report against each channel's own motor clamp; distinguishes neutral targets and mechanical coupling |
+| `closed_loop/multi_compare.py` | Artifact/provenance validation and exact discrete Windows/Docker comparison with bounded continuous differences |
+| `closed_loop/multi_viewer.py` | Offline full-body recorded-state replay and synchronized telemetry cursor; seek/pause and static export |
 
 Config: `configs/closed_loop/lf_tibia_v1.yaml` (200 ms, seed 42, Poisson encoder,
 `control_and_sensory` monitor, +0.20 rad initial tibia offset, safety limits).

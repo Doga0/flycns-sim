@@ -135,12 +135,16 @@ class MultiChannelEncoder:
 class MultiJointMuJoCoBody:
     """Read and guard every mapped joint while stepping one MuJoCo model."""
 
-    def __init__(self, sim, registry, clocks, safety):
+    def __init__(self, sim, registry, clocks, safety, perturbations=()):
         self.sim, self.clocks, self.safety = sim, clocks, safety
         mapping = registry.motor_mapping()
         self.controller = BodyController(mapping, sim.model)
         self.readers = {}
         self.neutrals = {}
+        self.perturbations = tuple(perturbations)
+        self.torque_dofs = [p.dof(sim.model) for p in self.perturbations]
+        if len(set(self.torque_dofs)) != len(self.torque_dofs):
+            raise ValueError("Duplicate external torque joint")
         for channel in registry.channels:
             motor = channel.motor.channels[0]
             joint, actuator = motor["body"]["joint_name"], motor["body"]["actuator_name"]
@@ -165,12 +169,19 @@ class MultiJointMuJoCoBody:
 
     def advance(self, duration_ms):
         for _ in range(steps(duration_ms, self.clocks.physics_dt_ms)):
+            for torque, dof in zip(self.perturbations, self.torque_dofs):
+                self.sim.data.qfrc_applied[dof] = torque.torque_at(self.time_ms)
             mujoco.mj_step(self.sim.model, self.sim.data)
             check_state(self.sim)
             self.read()
+        for dof in self.torque_dofs:
+            self.sim.data.qfrc_applied[dof] = 0.0
 
     def apply(self, command):
         self.controller.apply(command, self.sim.data)
 
-    def external_torque_at(self, _time_ms):
-        return 0.0
+    def external_torque_at(self, time_ms):
+        return sum(p.torque_at(time_ms) for p in self.perturbations)
+
+    def joint_torque_at(self, joint, time_ms):
+        return sum(p.torque_at(time_ms) for p in self.perturbations if p.joint == joint)

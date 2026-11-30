@@ -267,6 +267,11 @@ class ClosedLoopScheduler:
                                 "q": sample.joint_position_rad,
                                 "qvel": sample.joint_velocity_rad_s,
                                 "target": sample.actuator_target_rad,
+                                "external_torque_nm": (
+                                    self.body.joint_torque_at(joint, start)
+                                    if hasattr(self.body, "joint_torque_at")
+                                    else 0.0
+                                ),
                                 "sensory_rate_hz": sum(
                                     r["rate_hz"] for r in activity if r["joint"] == joint
                                 ),

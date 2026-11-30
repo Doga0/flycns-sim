@@ -1,5 +1,7 @@
 """Record multi-channel runs without changing the v0.8.1 artifact schema."""
 
+from time import perf_counter
+
 import pyarrow as pa
 import pyarrow.parquet as pq
 
@@ -91,6 +93,7 @@ SENSORY_EVENT_SCHEMA = pa.schema(
 
 def save_multichannel(directory, scheduler, provenance, *, wall_seconds, peak_rss_bytes):
     """Write one causal timeline and channel-specific traces to a new directory."""
+    began = perf_counter()
     directory.mkdir()
     tables = {
         "body_states": scheduler.body_states,
@@ -138,6 +141,16 @@ def save_multichannel(directory, scheduler, provenance, *, wall_seconds, peak_rs
         }
         for name in sorted(scheduler.channel_by_actuator.values())
     }
+    for channel in scheduler.decoder.mapping.channels:
+        name = channel["name"]
+        neutral = channel["body"]["neutral_position"]
+        commands = [r for r in scheduler.motor_commands if r.get("channel") == name]
+        by_channel[name]["decoded_nonneutral_commands"] = sum(
+            abs(r["target"] - neutral) > 1e-12 for r in commands
+        )
+        by_channel[name]["applied_nonneutral_commands"] = sum(
+            r["applied"] and abs(r["target"] - neutral) > 1e-12 for r in commands
+        )
     report = {
         "status": scheduler.status,
         "reason": scheduler.reason,
@@ -147,13 +160,18 @@ def save_multichannel(directory, scheduler, provenance, *, wall_seconds, peak_rs
         "sensory_events": len(scheduler.sensory_events),
         "injected_events": sum(row["injected"] for row in scheduler.sensory_events),
         "recorded_neural_spikes": len(scheduler.neural_spikes),
+        "total_cns_spikes": scheduler.neural.total_spikes,
         "mapped_motor_spikes": len(scheduler.motor_activity),
         "applied_motor_commands": sum(row["applied"] for row in scheduler.motor_commands),
         "clock_drift_max_ms": scheduler.drift_max,
         "wall_seconds": wall_seconds,
+        "serialization_seconds": perf_counter() - began,
         "real_time_factor": scheduler.time_ms / 1000 / wall_seconds,
         "peak_rss_bytes_sampled": peak_rss_bytes,
         "phase_time_ms": scheduler.perf_ms,
+        "mujoco_warnings": [int(w.number) for w in scheduler.body.sim.data.warning if w.number]
+        if hasattr(scheduler.body, "sim")
+        else [],
         "artifacts": {
             f"{name}.parquet": file_hashes(directory / f"{name}.parquet") for name in tables
         },
