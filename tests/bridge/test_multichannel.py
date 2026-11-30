@@ -15,6 +15,7 @@ from malecns_sim.bridge.closed_loop.channels import (
 from malecns_sim.bridge.closed_loop.clocks import Clocks
 from malecns_sim.bridge.closed_loop.multi_recorder import save_multichannel
 from malecns_sim.bridge.closed_loop.perturbation import JointTorque
+from malecns_sim.bridge.closed_loop.runtime_profile import RuntimeProfile
 from malecns_sim.bridge.closed_loop.scheduler import ClosedLoopScheduler
 from malecns_sim.bridge.decoder import MotorDecoder
 from malecns_sim.bridge.mapping import MotorMapping
@@ -105,7 +106,9 @@ def channel(name, sensory_node, flexor_node, extensor_node):
     return Channel(name, sensory, motor)
 
 
-def make_run(order=("a", "b"), *, sensory_clamps=(), motor_clamps=(), mode="feedback_on"):
+def make_run(
+    order=("a", "b"), *, sensory_clamps=(), motor_clamps=(), mode="feedback_on", profile=None
+):
     channels = {"a": channel("a", 0, 2, 3), "b": channel("b", 1, 4, 5)}
     registry = ChannelRegistry([channels[name] for name in order], sensory_dt_ms=1, motor_dt_ms=10)
     # Each sensory cell drives the OTHER channel's extensor through the shared CNS.
@@ -139,8 +142,23 @@ def make_run(order=("a", "b"), *, sensory_clamps=(), motor_clamps=(), mode="feed
         sensory_clamped_channels=sensory_clamps,
         motor_clamped_channels=motor_clamps,
         measure_performance=True,
-    ).run(20)
+    )
+    if profile is not None:
+        profile.bind(scheduler, graph)
+    scheduler.run(20)
     return scheduler
+
+
+def test_observation_preserves_closed_loop_routing_and_physics(tmp_path):
+    plain = make_run()
+    with RuntimeProfile() as profile:
+        measured = make_run(profile=profile)
+        profile.finish(tmp_path, duration_ms=20)
+    assert plain.sensory_events == measured.sensory_events
+    assert plain.neural_spikes == measured.neural_spikes
+    assert plain.motor_commands == measured.motor_commands
+    assert plain.body.q == measured.body.q
+    assert measured.motor_activity  # Active routing rather than a silent-network check.
 
 
 def test_cross_channel_routing_order_clamp_and_reproduction(tmp_path):

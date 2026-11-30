@@ -13,12 +13,11 @@ v0.8.3  subtype-aware sensory interface     (deferred pending cell-level evidenc
 v0.9.1  multi-channel scheduler            (engineering architecture)
 v0.9.2  synthetic cross-channel validation  (before bilateral MaleCNS)
 v0.9.3  bilateral MaleCNS loop              (engineering complete; RF motor target unmet)
-v0.9.4  runtime profiling                   (initialization versus steady-state benchmark)
+v0.9.4  runtime profiling                   (selected baseline complete; 17 trials)
 v0.10.1 six-leg motor interface
-v0.10.2 six-leg sensory feedback
-v0.10.3 standing and posture
-v0.11.1 reference locomotion
-v0.11.2 CNS-driven locomotion
+v0.10.2 free-body simulation, posture and contact recording
+v0.10.3 external reference locomotion
+v0.11   connectome-driven locomotion research
 v1.0    general experimental platform
 v1.x    learning and performance work
 ```
@@ -100,12 +99,26 @@ Windows and Docker full suites each passed 139 tests. See [closed-loop.md](close
   13 sensory cells, full LF load regression, 11 real-CNS trials, clamps and
   Windows/Docker bilateral reproduction. Direct LF effect passed; direct RF
   motor activation failed under the fixed model. See [bilateral.md](bilateral.md).
-- **v0.9.4 runtime profiling:** next; measure 20/100/500/1000/5000 ms runs and
-  separate construction, first advance, sustained neural/physics time and
-  recording. Do not replace the neural engine before measurements.
+- **v0.9.4 runtime profiling:** selected baseline complete: 17 primary native/Linux
+  trials, separated startup/execution/recording costs and eleven passing parity
+  groups. 5000 ms remains a protocol option, not a measured result; true cold OS
+  cache was not controlled. See [runtime-profiling.md](runtime-profiling.md).
+  Repeated Brian2 preparation is the first optimization investigation target;
+  no runtime optimization or changed scientific profile was implemented.
 - **Contact/load sensing:** deferred beyond the first multi-channel scheduler.
-- **v0.10 six-leg embodiment:** simultaneous neural and body channels.
-- **v0.11 behavior benchmarks:** resistance, posture and coordination; no assumed gait.
+- **RF pathway investigation:** independent, bounded research using existing
+  pathway/activation tools. RF motor activation remains unsuccessful; no model
+  tuning to force a positive result. Does not block the main roadmap.
+- **v0.10.1 six-leg motor interface:** independent sensory/motor channel definitions;
+  validate existing six-leg mapping and controlled motor replay first. Report
+  real CNS-driven movement separately. No missing sensory mapping invented.
+- **v0.10.2 free-body simulation:** gravity, ground contacts, initial posture,
+  contact recording, balance/falls and an explicit units/actuator-scale audit.
+  Recording contact does not imply a CNS contact mapping.
+- **v0.10.3 reference locomotion:** external controller validates body, actuators
+  and recording; it is not connectome-driven locomotion.
+- **v0.11 connectome-driven locomotion:** descending/premotor pathways, rhythmic
+  activity, coordination and proprioception are research, with no assumed gait.
 - **v1.0 experimental platform:** validated interfaces and benchmark API.
 - **v1.x learning/performance:** only after interfaces and behaviors are interpretable.
 

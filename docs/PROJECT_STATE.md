@@ -1,13 +1,62 @@
 # Project state
 
-Last verified: **2026-11-30**, for the v0.9.3 bilateral results and documentation. Earlier
+Last verified: **2026-11-30**, for v0.9.4 instrumentation and the retained v0.9.3 results. Earlier
 v0.7.x evidence below is retained as historical context; verify git and artifacts before
 relying on it.
 
 Legend: **[verified]** checked during this audit; **[recorded]** stated in repo docs or
 saved artifacts but not re-run; **[inferred]** reasoned from evidence; **[unknown]**.
 
-## Current stage: v0.9.3 engineering validation complete; RF motor target not met
+## Current stage: v0.9.4 selected runtime baseline complete
+
+Completed work on `feat/v0.9.4-runtime-profiling`: optional observational phases
+in the multi-channel runner, accumulated Brian2 timings, sampled Python call
+profiling, sampled RSS, final-state diagnostics, a versioned benchmark protocol
+and read-only summary/comparison commands. `psutil` is now a direct dependency
+at the already locked version. Scientific profiles and the neural backend are
+unchanged. See [runtime-profiling.md](runtime-profiling.md).
+The implementation and selected baseline are finished. Native Windows
+and Docker measurements produced **17 primary trials** across no-input, LF and
+bilateral workloads. One overlapping 500 ms timing is retained but excluded from
+the primary summary; the separately measured confirmation was slower. Early pilots
+are preserved. The versioned protocol permits 5000 ms, but that duration and a
+controlled cold-OS-cache experiment were not run. Fresh-process/OS-cache-uncontrolled
+and same-process repeats are labeled separately.
+
+**Measured:** native 100 ms no-input execution took 65.145 s in 1 ms calls versus
+12.280 s in a bulk diagnostic at unchanged neural dt. The physical LF/bilateral
+1000 ms workloads took 263.974 / 231.982 s execution in Docker. Neural advance
+dominates; encoding, decoding, physics and scheduler residual are small. Detailed
+phase/runner evidence and optimization proposals are in the feature guide.
+No neural engine, graph, v1 scientific profile or timestep was changed.
+
+**Integrity:** all eleven comparison groups passed. Detail-on/off and repeat
+states/spikes match exactly; native/Linux no-input numeric state differences are
+zero. Bilateral's eight scientific tables exactly match the preserved Linux run;
+LF and bilateral also pass the preserved Windows comparison. RF still has zero
+mapped motor spikes/nonneutral commands. Both physical runs completed without
+MuJoCo warnings, with maximum clock drift `9.4474e-11 ms`.
+Evidence: `outputs/runtime/baseline_summary_20261130.json`,
+`baseline_parity_20261130.json`, and the hash-authenticated source archive
+`baseline_sources_20261130.zip` (all under `outputs/runtime/`).
+
+**Final checks, 2026-11-30:** `.venv/Scripts/python.exe -m pytest -q -p
+no:cacheprovider -o log_cli=false`: **155 passed, 0 failed, 0 skipped**, 20
+upstream warnings, 238.30 s. Focused Docker profiling/active-routing tests:
+**5 passed**, 18 upstream warnings, 23.65 s with mounted source/tests, and
+**5 passed**, 18 warnings, 16.12 s in the final rebuilt standard image without
+extra mounts. `docker compose build` and `uv sync --locked --offline` passed;
+only the editable project was reinstalled, with no dependency-version changes.
+Commands are in the feature guide. Touched Python files pass Ruff. Global Ruff still
+has the pre-existing I001 in `cns/graph/query.py`; global format check still flags
+the same four unrelated files, listed in the feature guide.
+
+Next main task: **v0.10.1 independent sensory/motor channels and six-leg motor
+interface**, starting with controlled replay, separate from real CNS activation.
+RF pathway and sensory-subtype research remain independent. The owner requested
+a commit and PR for this completed v0.9.4 work.
+
+## v0.9.3 engineering validation complete; RF motor target not met
 
 **v0.9.3 work (finished on `feat/v0.9.3-bilateral`):** reused `JointTorque`
 for multi-joint loads, added LF physical regression comparison, RF explicit
@@ -52,7 +101,7 @@ replay seek tests; exact command in [bilateral.md](bilateral.md)). The RF mappin
 tests also passed. The changes are on `feat/v0.9.3-bilateral` for review.
 The offline viewer has synchronized body/telemetry playback and seek/pause;
 saved-state rendering and its headless interaction test passed. Native GUI
-interaction was not manually verified. Next: v0.9.4 runtime profiling;
+interaction was not manually verified. The then-next step was v0.9.4 runtime profiling;
 retain the RF negative result and frozen scientific profiles.
 
 ## Previous stage: v0.9.1–v0.9.2 architecture
@@ -251,8 +300,9 @@ pairs exist.
   `validate.py` were modified afterwards (21:05–21:20) [verified from file mtimes]. The
   2026-10-11 recheck below reproduced it exactly with the current code, so this is resolved.
 - Scheduler treats any `RuntimeError` as `ABORTED_SAFETY_LIMIT` (DECISIONS.md D15).
-- Only one joint (LF tibia) is closed-loop capable; the closed-loop runner rejects profiles
-  with more than one channel (`runner.py:prepare`).
+- The legacy `runner.py:prepare` still rejects multi-channel profiles; use
+  `multi_runner` for shared-CNS channels. LF direct motor feedback is verified;
+  RF sensory injection works but direct RF motor activation failed in v0.9.3.
 - The closed-loop runner requires the full graph (identity node mapping); subgraphs are
   rejected.
 - No contact/load sensing; no muscle model; decoder and encoder are engineering hypotheses

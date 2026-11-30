@@ -34,7 +34,9 @@ Read this file fully before changing anything.
   a result, choose a "lucky" seed, inject artificial motor spikes into real-data runs, or
   relabel other motor cells to make an acceptance gate pass. New mappings use explicit,
   reviewed body IDs in a versioned YAML profile. See DECISIONS.md D5–D8.
-- **Current phase: v0.9.3 engineering validation complete; next v0.9.4 profiling.**
+- **Current phase: v0.9.4 selected runtime baseline complete; next v0.10.1 motor interface.**
+  See `docs/runtime-profiling.md` for measured scope and deferred 5000 ms/cold-cache
+  cases. Preserve the engine/scientific profiles while changing interface coverage.
   RF had sensory/CNS activity but zero mapped tibia motor spikes; do not claim
   direct RF CNS motor control or tune v1 profiles to force it. v0.9.1–v0.9.2
   architecture and synthetic tests are complete. The full 1000 ms LF physical

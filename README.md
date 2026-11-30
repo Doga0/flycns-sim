@@ -1,4 +1,20 @@
-# malecns-sim — v0.9 multi-channel architecture
+# malecns-sim — v0.9 runtime baseline
+
+v0.9.4 records 17 selected native/Docker baseline trials without changing the
+scientific model. Profiling preserves the recorded neural and physical results;
+repeated Brian2 preparation is the main optimization investigation target.
+Start with a short full-CNS no-input benchmark:
+
+```powershell
+uv run --frozen python -m malecns_sim.bridge.closed_loop.runtime_benchmark `
+    --workload no_input --duration-ms 20 --repeat 2 `
+    --output outputs/runtime/my_baseline
+```
+
+Use a new output path. See [runtime-profiling.md](docs/runtime-profiling.md) for
+profiling overhead checks, unchanged LF/bilateral workloads, cache limitations,
+Docker commands and measured results. Six-leg interfaces and reference walking
+are later stages; RF pathway research does not block them.
 
 v0.9.3 completed eleven real MaleCNS trials with LF and RF tibia channels on
 one CNS and one MuJoCo body. LF produced a 0.04420 rad direct motor effect;

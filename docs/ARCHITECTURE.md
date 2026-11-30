@@ -27,6 +27,17 @@ The body is never driven by anything except `bridge/controller.py`.
 
 ## Layer by layer
 
+### Observational runtime baseline (v0.9.4)
+
+`bridge/closed_loop/runtime_profile.py` optionally observes the existing
+`multi_runner.run_experiment` phases and restores method wrappers afterward.
+Detailed mode accumulates Brian2 runner timings across calls and samples Python
+call profiling during construction/first windows. It does not modify neural
+equations, routing, clocks or scientific provenance. `runtime_benchmark.py`
+selects no-input, unchanged LF or bilateral workloads under a versioned protocol;
+`runtime_report.py` reads trials and checks final state/spike equivalence.
+See [runtime-profiling.md](runtime-profiling.md) for nested timing and cache limits.
+
 ### `cns/`: raw data and anatomical graph (v0.1–v0.2)
 
 | File | Responsibility |

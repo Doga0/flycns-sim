@@ -257,3 +257,21 @@ New decisions: append an entry with date, evidence, rationale, trade-offs.
   one-seed protocol. This does not establish absence of anatomical cross-leg
   connectivity or predict physiology. Runtime profiling can proceed while the
   RF functional limitation remains documented.
+
+### D25. Measure the unchanged runtime before optimizing (2026-11-30)
+- **Decided by:** owner request for v0.9.4. RF functional failure does not block
+  runtime measurement or the later six-leg motor interface.
+- **Decision:** optional observational profiling around the existing runner;
+  accumulated Brian2 timings, separately labeled nested phases, first-call vs
+  sustained windows, sampled RSS and final-state parity checks. Python call
+  profiling samples the first three network windows by default because tracing
+  every call itself has substantial overhead. No new runtime or changed timestep.
+- **Cache evidence:** processes and repeats are distinguished; no OS cache is
+  flushed, and validation itself reads the graph. Do not claim cold-cache data.
+- **Protocol:** retain complete 1000 ms LF/bilateral load profiles. A bulk-call
+  comparison is permitted only for no-input diagnosis, never future-input batching
+  in a physical loop. Report queued edge dispatches separately from unavailable
+  delivered synaptic events. Timing levels overlap and must not be summed.
+- **Trade-off:** detailed timings perturb runtime. Pair with detail-off measurements
+  and exact scientific-output checks; treat profiling as evidence for a later
+  optimization decision, not as a speed or biological improvement.
