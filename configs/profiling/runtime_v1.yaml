@@ -1,0 +1,12 @@
+version: runtime-baseline-v1
+seed: 42
+graph: data/processed/malecns-v1.0/published-v1
+lif_config: configs/neural/shiu_lif_v1.yaml
+allowed_durations_ms: [20, 100, 500, 1000, 5000]
+workloads:
+  lf: configs/closed_loop/multichannel_lf_load_v2.yaml
+  bilateral: configs/closed_loop/bilateral_tibia_load_v2.yaml
+# Select trials after reviewing short runs, rather than running a Cartesian product.
+# No-input permits 1 ms windows versus a bulk-run diagnostic at identical LIF dt.
+# Physical workloads retain the complete, unchanged 1000 ms load schedule.
+# Cold OS cache is not claimed. --repeat constructs fresh networks in one process.

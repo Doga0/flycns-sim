@@ -29,11 +29,17 @@ from malecns_sim.neural.config import load_config
 from malecns_sim.simulation.fly import build_fly
 
 
-def run_experiment(config, output):
+def run_experiment(config, output, *, runtime_profile=None):
     """Resolve every active mapping before creating one shared persistent CNS."""
     output = Path(output)
     if output.exists():
         raise FileExistsError(output)
+
+    def observe(label, function, *args, **kwargs):
+        if runtime_profile is None:
+            return function(*args, **kwargs)
+        return runtime_profile.call(label, function, *args, **kwargs)
+
     if config.get("version") not in {
         "closed-loop-multichannel-v1",
         "closed-loop-multichannel-load-v2",
@@ -51,9 +57,9 @@ def run_experiment(config, output):
     if lif.dt_ms != clocks.neural_dt_ms:
         raise ValueError("LIF and scheduler clocks differ")
     graph_path, catalogue_path = Path(config["graph"]), Path(config["catalogue"])
-    validate_catalogue(catalogue_path, graph_path)
-    catalogue = IOCatalog.load(catalogue_path)
-    sim = build_fly()
+    observe("catalogue_validation", validate_catalogue, catalogue_path, graph_path)
+    catalogue = observe("catalogue_loading", IOCatalog.load, catalogue_path)
+    sim = observe("body_construction", build_fly)
     if sim.model.opt.timestep * 1000 != clocks.physics_dt_ms:
         raise ValueError("Body and scheduler clocks differ")
     graph_hash = file_hashes(graph_path / "manifest.json")
@@ -66,8 +72,10 @@ def run_experiment(config, output):
             continue
         if not item.get("sensory_mapping") or not item.get("motor_mapping"):
             raise ValueError("Active channel needs explicit sensory and motor mappings")
-        motor = validate_motor(item["motor_mapping"], catalogue, sim)
-        sensory = validate_sensory(item["sensory_mapping"], catalogue, sim)
+        motor = observe("mapping_validation", validate_motor, item["motor_mapping"], catalogue, sim)
+        sensory = observe(
+            "mapping_validation", validate_sensory, item["sensory_mapping"], catalogue, sim
+        )
         for path in (item["motor_mapping"], item["sensory_mapping"]):
             manifest = json.loads((Path(path) / "manifest.json").read_text(encoding="utf-8"))
             if (
@@ -128,18 +136,31 @@ def run_experiment(config, output):
             "read/encode at t; advance neural and old-target physics; decode/apply at boundary"
         ),
     }
-    with CNSGraph.load(graph_path) as stored, stage_output(output) as stage:
-        validate_graph(stored)
-        graph = NeuralGraph.from_graph(stored)
+    with (
+        observe("graph_loading", CNSGraph.load, graph_path) as stored,
+        stage_output(output) as stage,
+    ):
+        observe("graph_validation", validate_graph, stored)
+        graph = observe("neural_graph_materialization", NeuralGraph.from_graph, stored)
         if not np.array_equal(graph.node_indices, np.arange(len(graph.body_ids))):
             raise ValueError("Closed loop requires full graph node identity")
         motor_mapping = registry.motor_mapping()
         monitored = sorted(
             set(registry.input_gains) | {r["node_index"] for r in motor_mapping.rows}
         )
-        neural = Brian2LIFBackend(graph, lif, seed=config["seed"], spike_record_nodes=monitored)
-        neural.configure_event_input(
-            list(registry.input_gains), list(registry.input_gains.values())
+        neural = observe(
+            "network_construction",
+            Brian2LIFBackend,
+            graph,
+            lif,
+            seed=config["seed"],
+            spike_record_nodes=monitored,
+        )
+        observe(
+            "input_construction",
+            neural.configure_event_input,
+            list(registry.input_gains),
+            list(registry.input_gains.values()),
         )
         identity = {int(n): int(b) for n, b in zip(graph.node_indices, graph.body_ids)}
         try:
@@ -160,13 +181,16 @@ def run_experiment(config, output):
                 and abs(t / clocks.motor_dt_ms - round(t / clocks.motor_dt_ms)) < 1e-8
             ):
                 snapshots.append(
-                    {
-                        "time_ms": t,
-                        **{
-                            name: getattr(sim.data, name).copy()
-                            for name in ("qpos", "qvel", "ctrl")
+                    observe(
+                        "replay_snapshot",
+                        lambda: {
+                            "time_ms": t,
+                            **{
+                                name: getattr(sim.data, name).copy()
+                                for name in ("qpos", "qvel", "ctrl")
+                            },
                         },
-                    }
+                    )
                 )
 
         scheduler = ClosedLoopScheduler(
@@ -184,18 +208,34 @@ def run_experiment(config, output):
             on_sample=sample,
             measure_performance=True,
         )
+        if runtime_profile is not None:
+            runtime_profile.bind(scheduler, graph)
         began = perf_counter()
-        scheduler.run(duration)
+        observe("scheduler_execution", scheduler.run, duration)
         elapsed = perf_counter() - began
-        report = save_multichannel(
-            stage / "run", scheduler, provenance, wall_seconds=elapsed, peak_rss_bytes=peak[0]
+        report = observe(
+            "serialization",
+            save_multichannel,
+            stage / "run",
+            scheduler,
+            provenance,
+            wall_seconds=elapsed,
+            peak_rss_bytes=peak[0],
         )
         if snapshots:
-            np.savez_compressed(
+            observe(
+                "replay_compression",
+                np.savez_compressed,
                 stage / "run/replay.npz",
                 **{name: np.asarray([s[name] for s in snapshots]) for name in snapshots[0]},
             )
             report["artifacts"]["replay.npz"] = file_hashes(stage / "run/replay.npz")
+            write_json(stage / "run/report.json", report)
+        if runtime_profile is not None:
+            runtime_profile.finish(stage / "run", duration_ms=duration)
+            for name in ("runtime_profile.json", "final_neural_state.npz", "python_profile.pstats"):
+                if (stage / "run" / name).exists():
+                    report["artifacts"][name] = file_hashes(stage / "run" / name)
             write_json(stage / "run/report.json", report)
     return report
 
