@@ -12,13 +12,14 @@ import yaml
 from malecns_sim.bridge.closed_loop.channels import Channel, ChannelRegistry, MultiJointMuJoCoBody
 from malecns_sim.bridge.closed_loop.clocks import Clocks, steps
 from malecns_sim.bridge.closed_loop.multi_recorder import save_multichannel
+from malecns_sim.bridge.closed_loop.perturbation import JointTorque
 from malecns_sim.bridge.closed_loop.runner import body_fingerprint, digest
 from malecns_sim.bridge.closed_loop.scheduler import ClosedLoopScheduler
 from malecns_sim.bridge.decoder import MotorDecoder
 from malecns_sim.bridge.sensory.validate import validate_mapping as validate_sensory
 from malecns_sim.bridge.store import stage_output
 from malecns_sim.bridge.validate import validate_mapping as validate_motor
-from malecns_sim.cns.graph.store import CNSGraph, file_hashes
+from malecns_sim.cns.graph.store import CNSGraph, file_hashes, write_json
 from malecns_sim.cns.graph.validate import validate_graph
 from malecns_sim.io.catalogue import IOCatalog
 from malecns_sim.io.validate import validate_catalogue
@@ -33,7 +34,10 @@ def run_experiment(config, output):
     output = Path(output)
     if output.exists():
         raise FileExistsError(output)
-    if config.get("version") != "closed-loop-multichannel-v1":
+    if config.get("version") not in {
+        "closed-loop-multichannel-v1",
+        "closed-loop-multichannel-load-v2",
+    }:
         raise ValueError("Unknown multi-channel configuration")
     clocks = Clocks(**config["clocks"])
     duration = float(config["duration_ms"])
@@ -86,7 +90,21 @@ def run_experiment(config, output):
     if mode not in {"feedback_on", "feedback_off", "sensory_clamp", "motor_clamp"}:
         raise ValueError("Unknown closed-loop mode")
     body_hash = body_fingerprint(sim.model)
-    body = MultiJointMuJoCoBody(sim, registry, clocks, safety)
+    perturbations = []
+    for source in config.get("perturbations", ()):
+        if source["channel"] not in registry.joints:
+            raise ValueError("External load refers to inactive channel")
+        fields = {k: v for k, v in source.items() if k != "channel"}
+        if "joint" in fields and fields["joint"] != registry.joints[source["channel"]]:
+            raise ValueError("External load joint differs from explicit channel")
+        fields["joint"] = registry.joints[source["channel"]]
+        torque = JointTorque.from_config(fields, sim.model)
+        if torque.stop_ms > duration:
+            raise ValueError("External load exceeds experiment duration")
+        perturbations.append(torque)
+    if perturbations and config["version"] == "closed-loop-multichannel-v1":
+        raise ValueError("External loads require the v2 multi-channel profile")
+    body = MultiJointMuJoCoBody(sim, registry, clocks, safety, perturbations)
     for name, offset in config.get("initial_offsets_rad", {}).items():
         if name not in registry.joints or not np.isfinite(offset):
             raise ValueError("Unknown/nonfinite initial channel offset")
@@ -105,6 +123,7 @@ def run_experiment(config, output):
         "mapping_manifests": mapping_hashes,
         "shared_neural_networks": 1,
         "shared_physics_bodies": 1,
+        "external_perturbations": [vars(p) for p in perturbations],
         "causal_order": (
             "read/encode at t; advance neural and old-target physics; decode/apply at boundary"
         ),
@@ -129,10 +148,26 @@ def run_experiment(config, output):
             psutil = None
         process = None if psutil is None else psutil.Process()
         peak = [None if process is None else process.memory_info().rss]
+        snapshots = []
 
-        def sample(_t):
+        def sample(t):
+            if config.get("log_progress", False) and abs(t % 100.0) < 1e-8:
+                print(f"{mode}: simulated {t:g}/{duration:g} ms", flush=True)
             if process is not None:
                 peak[0] = max(peak[0], process.memory_info().rss)
+            if (
+                config.get("record_replay", False)
+                and abs(t / clocks.motor_dt_ms - round(t / clocks.motor_dt_ms)) < 1e-8
+            ):
+                snapshots.append(
+                    {
+                        "time_ms": t,
+                        **{
+                            name: getattr(sim.data, name).copy()
+                            for name in ("qpos", "qvel", "ctrl")
+                        },
+                    }
+                )
 
         scheduler = ClosedLoopScheduler(
             body=body,
@@ -155,6 +190,13 @@ def run_experiment(config, output):
         report = save_multichannel(
             stage / "run", scheduler, provenance, wall_seconds=elapsed, peak_rss_bytes=peak[0]
         )
+        if snapshots:
+            np.savez_compressed(
+                stage / "run/replay.npz",
+                **{name: np.asarray([s[name] for s in snapshots]) for name in snapshots[0]},
+            )
+            report["artifacts"]["replay.npz"] = file_hashes(stage / "run/replay.npz")
+            write_json(stage / "run/report.json", report)
     return report
 
 
@@ -162,8 +204,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--mode",
+        choices=("feedback_on", "feedback_off", "sensory_clamp", "motor_clamp"),
+        help="Override the recorded experiment condition without editing its profile",
+    )
     args = parser.parse_args()
     config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
+    if args.mode is not None:
+        config["mode"] = args.mode
     print(json.dumps(run_experiment(config, args.output), indent=2))
 
 

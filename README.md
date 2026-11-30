@@ -1,5 +1,22 @@
 # malecns-sim — v0.9 multi-channel architecture
 
+v0.9.3 completed eleven real MaleCNS trials with LF and RF tibia channels on
+one CNS and one MuJoCo body. LF produced a 0.04420 rad direct motor effect;
+RF produced sensory/CNS activity but **zero mapped motor spikes**. Direct RF
+motor control and bilateral neural coordination have not been demonstrated.
+The [bilateral guide](docs/bilateral.md) contains RF artifact builds, the full
+LF physical regression gate, experiment commands, measured results and replay.
+
+After generating a matrix, view its saved motion and synchronized telemetry:
+
+```powershell
+uv run --frozen python -m malecns_sim.bridge.closed_loop.multi_viewer `
+    outputs/closed_loop/my_bilateral_matrix/bilateral/run --speed 0.1
+```
+
+Space pauses/resumes playback; clicking the telemetry figure seeks and pauses.
+This replay reads saved body states and does not rerun the CNS.
+
 The v0.9.1–v0.9.2 engineering path runs reviewed joint channels on one CNS and
 one MuJoCo body. The example enables LF tibia only; RF stays disabled until
 its anatomical mappings are reviewed:

@@ -1,0 +1,45 @@
+# RF neutral 1.3089969389957472 measured from compiled hinge; positive encoder is engineering.
+mapping_version: sensory-bridge-v1
+sensory_dt_ms: 1.0
+channels:
+- name: rf_tibia_positive_position
+  source:
+    joint: fly/rf_trochanterfemur-rf_tibia-pitch
+    actuator: fly/rf_trochanterfemur-rf_tibia-pitch-position
+    signal: position
+  malecns:
+    body_ids:
+    - 107573
+    - 262161
+    - 556667
+    - 816782
+    - 817154
+    - 817245
+    - 817825
+    - 826042
+    - 833439
+    - 905668
+    - 912365
+    - 913052
+    - 933556
+    annotations:
+      class: mechanosensory_proprioceptive
+      subclass: chordotonal organ
+      side: R
+      entryNerve: ProLN
+  encoder:
+    type: linear_position_encoder_v1
+    min_value: 1.3089969389957472
+    max_value: 1.6589969389957473
+    min_rate_hz: 0.0
+    max_rate_hz: 100.0
+    gain_mv: 68.75
+  evidence:
+    source: malecns_annotation
+    confidence: explicit_rf_proln_chordotonal_population_engineering_position_probe
+    reference: https://pmc.ncbi.nlm.nih.gov/articles/PMC10644877/
+    annotation_fact: Exact released class/subclass/side R/entryNerve ProLN; no individual
+      FeCO subtype or tuning claim.
+    model_assumption: A shared, one-sided linear positive-position-to-rate transfer
+      function is an engineering input probe. It is not a biophysical FeCO model,
+      measured tuning curve, or a motor/body closed loop.

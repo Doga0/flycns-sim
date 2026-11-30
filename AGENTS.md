@@ -34,11 +34,17 @@ Read this file fully before changing anything.
   a result, choose a "lucky" seed, inject artificial motor spikes into real-data runs, or
   relabel other motor cells to make an acceptance gate pass. New mappings use explicit,
   reviewed body IDs in a versioned YAML profile. See DECISIONS.md D5–D8.
-- **Current phase is v0.9.1–v0.9.2 multi-channel architecture.** v0.8.1 physical
+- **Current phase: v0.9.3 engineering validation complete; next v0.9.4 profiling.**
+  RF had sensory/CNS activity but zero mapped tibia motor spikes; do not claim
+  direct RF CNS motor control or tune v1 profiles to force it. v0.9.1–v0.9.2
+  architecture and synthetic tests are complete. The full 1000 ms LF physical
+  regression must pass before bilateral CNS runs. RF profiles use explicitly
+  audited released IDs, with independent physics-only load calibration.
+  v0.8.1 physical
   feedback and v0.8.2 sensory audit are complete; v0.8.3 continues as an
   independent research branch. Do not tag v0.7 `0.7.0`, change v1 graph, LIF,
   mappings, encoder or decoder to force an effect, or invent RF mappings.
-  See DECISIONS.md D19–D21 and ROADMAP §4.
+  See DECISIONS.md D19–D24 and ROADMAP §4.
 - **Label assumptions.** Engineering conventions (decoder gains, encoder transfer functions,
   actuator bounds, safety guards) are labeled as such in configs and reports. Do not
   describe them as biological facts.

@@ -216,3 +216,44 @@ New decisions: append an entry with date, evidence, rationale, trade-offs.
 - **Trade-off:** an active channel currently pairs one motor joint with one or
   more sensory channels for that joint. Standalone sensory/motor channels and
   simultaneous multi-joint loads remain future extensions.
+
+### D22. Gate bilateral CNS experiments on the full LF load regression (2026-11-29)
+- **Decided by:** owner request. The 20 ms no-motor regression is insufficient;
+  use seed 42, 1000 ms, the existing 20 engineering torque and all four controls.
+- **Decision:** reuse `JointTorque` per explicit joint; compare discrete traces
+  exactly and body states within `1e-9` against the saved v0.8.1 reference.
+  Refuse the bilateral matrix if any comparison fails.
+- **RF evidence:** exact released R/ProLN chordotonal annotations select 13
+  sensory cells; R/fl/ProLN/T1 Ti flexor/extensor annotations select 5+2 motor
+  cells. A signed RF physics sweep precedes load selection. Positive pitch and
+  the shared linear encoder are engineering hypotheses, not measured tuning.
+- **Trade-off:** full reference runs cost minutes per condition. v0.9.4 will
+  measure initialization and sustained runtime before changing the neural engine.
+
+### D23. Retain completed staging data when publication fails (2026-11-29)
+- **Observed:** the first Windows bilateral run reached 1000 ms, but directory
+  rename raised `PermissionError [WinError 5]`. The old writer's unconditional
+  cleanup then removed the completed staged artifacts. No physical result from
+  that lost run is claimed.
+- **Decision:** retry a publication `PermissionError` five times. If it persists,
+  retain the completed staging directory and include its path in the error.
+  Existing output directories still fail before writing. Errors during the
+  context body retain the previous incomplete-staging cleanup behavior.
+- **Verification:** tests simulate one transient lock and a persistent lock;
+  the latter preserves the completed report rather than deleting it. The Windows
+  experiment is repeated with unchanged seed and scientific parameters in a new
+  directory. This is an artifact durability fix, not a model adjustment.
+
+### D24. Attribute each leg's motor effect against its own clamp (2026-11-30)
+- **Evidence:** in the eleven-trial bilateral matrix, RF moved by 0.00192482
+  rad relative to global feedback-off despite zero RF motor spikes and zero
+  nonneutral RF targets. RF motor clamp left the full trajectory unchanged;
+  LF motor clamp removed both legs' trajectory differences.
+- **Decision:** count direct channel motor control only with mapped spikes,
+  nonneutral applied targets and an effect against that channel's motor clamp.
+  LF passes (0.0442003 rad); RF fails (zero). Do not count RF mechanical
+  coupling as direct RF CNS motor control or tune the frozen model to force it.
+- **Limit:** RF sensory clamp preserved the mapped motor spike train in this
+  one-seed protocol. This does not establish absence of anatomical cross-leg
+  connectivity or predict physiology. Runtime profiling can proceed while the
+  RF functional limitation remains documented.
