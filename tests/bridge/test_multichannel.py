@@ -25,6 +25,7 @@ from malecns_sim.bridge.sensory.encoder import SensoryEncoder
 from malecns_sim.bridge.sensory.mapping import SensoryMapping
 from malecns_sim.neural.backends.base import NeuralGraph
 from malecns_sim.neural.backends.brian2_lif import Brian2LIFBackend
+from malecns_sim.neural.stimulus import Stimulus
 from malecns_sim.simulation.fly import build_fly
 
 
@@ -107,10 +108,28 @@ def channel(name, sensory_node, flexor_node, extensor_node):
 
 
 def make_run(
-    order=("a", "b"), *, sensory_clamps=(), motor_clamps=(), mode="feedback_on", profile=None
+    order=("a", "b"),
+    *,
+    sensory_clamps=(),
+    motor_clamps=(),
+    mode="feedback_on",
+    profile=None,
+    layout="paired",
+    recorded=(),
+    external=False,
 ):
     channels = {"a": channel("a", 0, 2, 3), "b": channel("b", 1, 4, 5)}
-    registry = ChannelRegistry([channels[name] for name in order], sensory_dt_ms=1, motor_dt_ms=10)
+    endpoints = []
+    for name in order:
+        c = channels[name]
+        if layout == "paired":
+            endpoints.append(c)
+        else:
+            if layout in {"independent", "sensory"}:
+                endpoints.append(Channel(name + "_input", sensory=c.sensory))
+            if layout in {"independent", "motor"}:
+                endpoints.append(Channel(name, motor=c.motor))
+    registry = ChannelRegistry(endpoints, sensory_dt_ms=1, motor_dt_ms=10)
     # Each sensory cell drives the OTHER channel's extensor through the shared CNS.
     graph = NeuralGraph(
         np.arange(10, 16, dtype=np.uint64),
@@ -122,7 +141,21 @@ def make_run(
         {},
     )
     neural = Brian2LIFBackend(graph, seed=42)
-    neural.configure_event_input(list(registry.input_gains), list(registry.input_gains.values()))
+    if registry.input_gains:
+        neural.configure_event_input(
+            list(registry.input_gains), list(registry.input_gains.values())
+        )
+    if external:
+        neural.schedule(
+            Stimulus(
+                (0, 1),
+                type="spikes",
+                times_ms=(0, 4, 8, 12, 16),
+                start_ms=0,
+                stop_ms=20,
+                gain_mv=68.75,
+            )
+        )
     body = TwoJointBody()
     scheduler = ClosedLoopScheduler(
         body=body,
@@ -142,11 +175,47 @@ def make_run(
         sensory_clamped_channels=sensory_clamps,
         motor_clamped_channels=motor_clamps,
         measure_performance=True,
+        recorded_motor=recorded,
     )
     if profile is not None:
         profile.bind(scheduler, graph)
     scheduler.run(20)
     return scheduler
+
+
+def test_independent_endpoints_preserve_causality_and_support_one_way_runs(tmp_path):
+    paired = make_run()
+    independent = make_run(layout="independent")
+    assert paired.sensory_events == independent.sensory_events
+    assert paired.neural_spikes == independent.neural_spikes
+    assert paired.motor_commands == independent.motor_commands
+    assert paired.body.q == independent.body.q
+    sensory = make_run(layout="sensory")
+    assert sensory.neural.total_spikes > 0
+    assert sensory.sensory_events and not sensory.motor_commands
+    assert sensory.body.q == {"joint_a": 0.0, "joint_b": 0.0}
+    report = save_multichannel(
+        tmp_path / "sensory_only", sensory, {}, wall_seconds=1, peak_rss_bytes=None
+    )
+    assert report["motor_channels"] == []
+    assert report["sensory_channels"] == ["a_input", "b_input"]
+    motor = make_run(layout="motor")
+    assert not motor.sensory_events and motor.neural.total_spikes == 0
+    assert motor.motor_commands and all(r["source_activity"] == 0 for r in motor.motor_commands)
+    driven = make_run(layout="motor", external=True)
+    assert not driven.sensory_events and driven.neural.total_spikes > 0
+    assert driven.motor_activity and all(q > 0 for q in driven.body.q.values())
+    replay = make_run(
+        layout="motor",
+        mode="motor_only",
+        recorded=[
+            {"t_ms": t, "node_index": n, "body_id": n + 10} for t in range(10) for n in (3, 5)
+        ],
+    )
+    assert all(q > 0 for q in replay.body.q.values())
+    clamped = make_run(layout="independent", sensory_clamps=("a_input",))
+    assert clamped.body.q["joint_b"] == 0
+    assert clamped.body.q["joint_a"] > 0
 
 
 def test_observation_preserves_closed_loop_routing_and_physics(tmp_path):

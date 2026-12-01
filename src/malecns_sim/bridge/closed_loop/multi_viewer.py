@@ -25,19 +25,35 @@ def timeline_figure(directory):
     motor = pd.read_parquet(directory / "motor_activity.parquet")
     fig, axes = plt.subplots(5, 1, sharex=True, figsize=(11, 10))
     provenance = json.loads((directory / "provenance.json").read_text())
-    fig.suptitle(f"Recorded simulation: {provenance['config'].get('mode', 'feedback_on')}")
+    source = provenance.get("activity_source", "CONNECTOME_DRIVEN")
+    fig.suptitle(f"{source}: {provenance['config'].get('mode', 'feedback_on')}")
     for joint, rows in states.groupby("joint_name"):
         axes[0].plot(rows.t_ms, rows.q, label=joint)
         if "external_torque_nm" in rows:
             axes[4].plot(rows.t_ms, rows.external_torque_nm, label=joint)
     for channel, rows in activity.groupby("channel"):
         axes[1].plot(rows.t_start_ms, rows.rate_hz, label=channel)
-    if len(motor):
+    population = provenance.get(
+        "motor_population", provenance.get("motor_mapping", {}).get("rows", [])
+    )
+    grouped_motor = len(motor) and motor.body_id.nunique() > 16 and population
+    if grouped_motor:
+        labels = {r["node_index"]: r["channel"] for r in population}
+        for channel, rows in motor.assign(channel=motor.node_index.map(labels)).groupby("channel"):
+            axes[2].scatter(rows.t_ms, [channel] * len(rows), marker="|", s=15)
+    elif len(motor):
         axes[2].scatter(motor.t_ms, motor.body_id.astype(str), s=8)
     for channel, rows in commands.groupby("channel"):
         axes[3].step(rows.t_ms, rows.target, where="post", label=channel)
     for axis, label in zip(
-        axes, ("q (rad)", "Sensory Hz", "Motor body ID", "Target (rad)", "External load")
+        axes,
+        (
+            "q (rad)",
+            "Sensory Hz",
+            "Motor channel" if grouped_motor else "Motor body ID",
+            "Target (rad)",
+            "External load",
+        ),
     ):
         axis.set_ylabel(label)
         if axis.get_legend_handles_labels()[0]:
@@ -107,10 +123,11 @@ def show(directory, speed=0.1):
             raise ValueError("Replay needs at least two positive-duration snapshots")
         with viewer.lock():
             viewer.cam.type = mujoco.mjtCamera.mjCAMERA_FREE
-            viewer.cam.lookat[:] = frames["qpos"][0, :3]
+            # qpos starts with anatomical DOFs for a fixed-root body, not XYZ.
+            viewer.cam.lookat[:] = np.mean(sim.data.xpos[1:], axis=0)
             viewer.cam.distance = 6.0
             viewer.cam.azimuth = 60
-            viewer.cam.elevation = -35
+            viewer.cam.elevation = -65
         previous_wall = time.monotonic()
         last = -1
         while viewer.is_running() and plt.fignum_exists(fig.number):
@@ -154,6 +171,69 @@ def show(directory, speed=0.1):
     plt.close(fig)
 
 
+def render_replay(directory, output, *, speed=0.1, max_frames=51):
+    """Render saved states only; label artificial activity in the portable GIF."""
+    from PIL import Image, ImageDraw
+
+    directory, output = Path(directory), Path(output)
+    if output.exists():
+        raise FileExistsError(output)
+    if output.suffix.lower() != ".gif" or not np.isfinite(speed) or speed <= 0:
+        raise ValueError("Expected .gif output and a positive finite replay speed")
+    if not 2 <= max_frames <= 201:
+        raise ValueError("Frame count must be in [2,201]")
+    report = json.loads((directory / "report.json").read_text())
+    if report["artifacts"].get("replay.npz") != file_hashes(directory / "replay.npz"):
+        raise ValueError("Replay artifact hash mismatch")
+    provenance = json.loads((directory / "provenance.json").read_text())
+    sim = build_fly()
+    if body_fingerprint(sim.model) != provenance["body_model_sha256"]:
+        raise ValueError("Replay body differs from recorded model")
+    images = []
+    camera = mujoco.MjvCamera()
+    camera.type = mujoco.mjtCamera.mjCAMERA_FREE
+    camera.lookat[:] = np.mean(sim.data.xpos[1:], axis=0)
+    camera.distance, camera.azimuth, camera.elevation = 6.0, 90, -25
+    with (
+        np.load(directory / "replay.npz") as frames,
+        mujoco.Renderer(sim.model, height=480, width=640) as renderer,
+    ):
+        times = frames["time_ms"]
+        if len(times) < 2 or not np.isfinite(times).all() or np.any(np.diff(times) <= 0):
+            raise ValueError("Replay times must be finite and strictly increasing")
+        indices = np.linspace(0, len(times) - 1, min(max_frames, len(times)), dtype=int)
+        for index in indices:
+            for name in ("qpos", "qvel", "ctrl"):
+                value = frames[name][index]
+                if value.shape != getattr(sim.data, name).shape or not np.isfinite(value).all():
+                    raise ValueError("Invalid saved body state")
+                getattr(sim.data, name)[:] = value
+            sim.data.time = times[index] / 1000
+            mujoco.mj_forward(sim.model, sim.data)
+            views = []
+            # Opposite views expose both sets of three legs without changing geometry.
+            for azimuth in (90, 270):
+                camera.azimuth = azimuth
+                renderer.update_scene(sim.data, camera=camera)
+                views.append(renderer.render().copy())
+            pixels = np.concatenate(views, axis=1)
+            if np.ptp(pixels) == 0:
+                raise ValueError("Blank replay render")
+            frame = Image.fromarray(pixels)
+            draw = ImageDraw.Draw(frame)
+            draw.rectangle((0, 0, frame.width, 24), fill="white")
+            draw.text(
+                (6, 5),
+                f"{provenance.get('activity_source', 'CONNECTOME_DRIVEN')} | "
+                f"{provenance['config'].get('case', '')} | t={times[index]:.0f} ms",
+                fill="black",
+            )
+            draw.text((650, 5), "Opposite camera view - same recorded body/time", fill="black")
+            images.append(frame)
+        frame_ms = max(10, round((times[-1] - times[0]) / (len(indices) - 1) / speed))
+        images[0].save(output, save_all=True, append_images=images[1:], duration=frame_ms, loop=0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
@@ -161,8 +241,13 @@ def main():
     parser.add_argument(
         "--plot", type=Path, help="Export telemetry figure instead of opening viewer"
     )
+    parser.add_argument("--gif", type=Path, help="Headless recorded-state animation; no CNS rerun")
     args = parser.parse_args()
-    if args.plot is not None:
+    if args.plot is not None and args.gif is not None:
+        parser.error("Select either --plot or --gif")
+    if args.gif is not None:
+        render_replay(args.run, args.gif, speed=args.speed)
+    elif args.plot is not None:
         plot_timeline(args.run, args.plot)
     else:
         show(args.run, args.speed)

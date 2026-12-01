@@ -139,7 +139,9 @@ def save_multichannel(directory, scheduler, provenance, *, wall_seconds, peak_rs
                 row["applied"] and row["channel"] == name for row in scheduler.motor_commands
             ),
         }
-        for name in sorted(scheduler.channel_by_actuator.values())
+        for name in sorted(
+            set(scheduler.channel_by_actuator.values()) | set(scheduler.encoder.channel_names)
+        )
     }
     for channel in scheduler.decoder.mapping.channels:
         name = channel["name"]
@@ -155,7 +157,9 @@ def save_multichannel(directory, scheduler, provenance, *, wall_seconds, peak_rs
         "status": scheduler.status,
         "reason": scheduler.reason,
         "duration_ms": scheduler.time_ms,
-        "channels": sorted(scheduler.channel_by_actuator.values()),
+        "channels": sorted(by_channel),
+        "motor_channels": sorted(scheduler.channel_by_actuator.values()),
+        "sensory_channels": sorted(scheduler.encoder.channel_names),
         "channel_counts": by_channel,
         "sensory_events": len(scheduler.sensory_events),
         "injected_events": sum(row["injected"] for row in scheduler.sensory_events),

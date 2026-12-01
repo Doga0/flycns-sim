@@ -275,3 +275,23 @@ New decisions: append an entry with date, evidence, rationale, trade-offs.
 - **Trade-off:** detailed timings perturb runtime. Pair with detail-off measurements
   and exact scientific-output checks; treat profiling as evidence for a later
   optimization decision, not as a speed or biological improvement.
+
+### D26. Independent endpoints extend the existing scheduler (2026-12-01)
+- **Decided by:** owner request for v0.10.1. Runtime optimization, RF pathway
+  research and subtype physiology do not block the motor interface.
+- **Decision:** keep the causal scheduler, neural backend and decoder. A channel
+  carries motor, sensory or both; at least one is required. The new
+  `independent-io-v1` profile declares motor/sensory arrays separately. Equal IDs
+  may form a bidirectional endpoint; separate IDs may read/control the same joint.
+  Motor IDs match resolved mapping channel names so routing/clamps cannot alias
+  silently. Reject duplicate drive actuators, motor cells and sensory event cells.
+- **Compatibility:** old paired config versions still require both mappings and
+  retain their clocks, gains, event order and safety policy. Sensory-only readers
+  need no motor mapping; motor-only runs need no external input group.
+- **Evidence boundary:** the released six-leg profile covers 49 cells and six
+  tibia position actuators, not all 42 actuators. Preserve unmapped cells/channels
+  and raw annotation evidence rather than inferring identities from type substrings.
+- **Controlled tests:** artificial spikes are confined to a labeled replay command
+  with a clock stub and zero neural networks. Real-CNS runs always use one full
+  Brian2 backend and cannot consume that motor trace. Opposite-camera GIFs read
+  saved poses only. Neither output is a locomotion or muscle-model claim.

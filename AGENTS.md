@@ -34,7 +34,10 @@ Read this file fully before changing anything.
   a result, choose a "lucky" seed, inject artificial motor spikes into real-data runs, or
   relabel other motor cells to make an acceptance gate pass. New mappings use explicit,
   reviewed body IDs in a versioned YAML profile. See DECISIONS.md D5–D8.
-- **Current phase: v0.9.4 selected runtime baseline complete; next v0.10.1 motor interface.**
+- **Current phase: v0.10.1 independent I/O and six-leg motor interface complete; next v0.10.2.**
+  See `docs/six-leg-interface.md`. Controlled replay is explicitly artificial and
+  runs without a CNS; real observations must pass the current full LF regression.
+  Preserve the 6/42 actuator coverage limit and distinguish replay from CNS output.
   See `docs/runtime-profiling.md` for measured scope and deferred 5000 ms/cold-cache
   cases. Preserve the engine/scientific profiles while changing interface coverage.
   RF had sensory/CNS activity but zero mapped tibia motor spikes; do not claim

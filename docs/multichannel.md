@@ -1,5 +1,10 @@
 # v0.9.1–v0.9.2 multi-channel closed loop
 
+This guide describes the legacy paired-channel profiles. v0.10.1 also supports
+independent motor-only, sensory-only and bidirectional endpoints; see
+[six-leg-interface.md](six-leg-interface.md). The paired profiles below retain
+their original requirements and results.
+
 The new entry point accepts any number of **reviewed, active joint channels** on
 one full MaleCNS graph, one persistent Brian2 network and one compiled MuJoCo
 body. Each joint channel has an explicit motor mapping and one or more sensory
