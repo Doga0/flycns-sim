@@ -1,0 +1,31 @@
+version: controlled-six-leg-replay-v1
+duration_ms: 1000.0
+rate_hz: 100.0
+clocks:
+  neural_dt_ms: 0.1
+  physics_dt_ms: 0.1
+  sensory_dt_ms: 1.0
+  motor_dt_ms: 10.0
+safety:
+  max_duration_ms: 1000.0
+  max_abs_joint_offset_rad: 0.4
+  max_abs_velocity_rad_s: 100.0
+  max_sensory_rate_hz: 100.0
+  max_motor_rate_hz: 500.0
+  max_total_spikes_per_ms: 10000
+# Engineering test input only. No full CNS and no gait/muscle-model claim.
+standard_windows:
+  - [100.0, 300.0, flexor]
+  - [500.0, 800.0, extensor]
+pulse_windows:
+  - [100.0, 150.0, flexor]
+  - [300.0, 350.0, extensor]
+  - [500.0, 550.0, flexor]
+  - [700.0, 750.0, extensor]
+coactivation_windows:
+  - [100.0, 800.0, both]
+tripod_windows:
+  - [100.0, 300.0, flexor, [LF, RM, LH]]
+  - [300.0, 500.0, flexor, [RF, LM, RH]]
+  - [500.0, 700.0, extensor, [LF, RM, LH]]
+  - [700.0, 900.0, extensor, [RF, LM, RH]]

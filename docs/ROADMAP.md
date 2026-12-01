@@ -14,10 +14,13 @@ v0.9.1  multi-channel scheduler            (engineering architecture)
 v0.9.2  synthetic cross-channel validation  (before bilateral MaleCNS)
 v0.9.3  bilateral MaleCNS loop              (engineering complete; RF motor target unmet)
 v0.9.4  runtime profiling                   (selected baseline complete; 17 trials)
-v0.10.1 six-leg motor interface
-v0.10.2 free-body simulation, posture and contact recording
-v0.10.3 external reference locomotion
-v0.11   connectome-driven locomotion research
+v0.10.1 independent I/O and six-leg motor interface (engineering complete)
+v0.10.2 free-body, ground contact and units audit
+v0.10.3 standing and weight-bearing posture
+v0.10.4 external reference locomotion
+v0.11.1 descending neural control research
+v0.11.2 hybrid CNS contribution to reference locomotion
+v0.11.3 connectome-driven rhythm and coordination research
 v1.0    general experimental platform
 v1.x    learning and performance work
 ```
@@ -109,13 +112,16 @@ Windows and Docker full suites each passed 139 tests. See [closed-loop.md](close
 - **RF pathway investigation:** independent, bounded research using existing
   pathway/activation tools. RF motor activation remains unsuccessful; no model
   tuning to force a positive result. Does not block the main roadmap.
-- **v0.10.1 six-leg motor interface:** independent sensory/motor channel definitions;
-  validate existing six-leg mapping and controlled motor replay first. Report
-  real CNS-driven movement separately. No missing sensory mapping invented.
+- **v0.10.1 six-leg motor interface (complete 2026-12-01):** independent sensory/motor
+  endpoints; audited 49 cells / 6 of 42 actuators. Twelve controlled replay cases
+  passed on both platforms; five real-CNS observations retained the RF negative
+  outcome and only LF mapped activation. LF/legacy bilateral regressions and new
+  bilateral Windows/Docker parity passed. See [six-leg-interface.md](six-leg-interface.md).
 - **v0.10.2 free-body simulation:** gravity, ground contacts, initial posture,
   contact recording, balance/falls and an explicit units/actuator-scale audit.
   Recording contact does not imply a CNS contact mapping.
-- **v0.10.3 reference locomotion:** external controller validates body, actuators
+- **v0.10.3 standing/posture:** support weight and measure balance/falls before a gait.
+- **v0.10.4 reference locomotion:** external controller validates body, actuators
   and recording; it is not connectome-driven locomotion.
 - **v0.11 connectome-driven locomotion:** descending/premotor pathways, rhythmic
   activity, coordination and proprioception are research, with no assumed gait.
@@ -129,7 +135,7 @@ Windows and Docker full suites each passed 139 tests. See [closed-loop.md](close
   `outputs/bridge/*viewer_live*` runs exist; §5 describes only the v0.1 test set
   ("14 passed"). Acceptance: README matches PROJECT_STATE; owner confirms the viewer status.
 - **4.2 Lint.** `ruff check .` reports one I001 in `src/malecns_sim/cns/graph/query.py`;
-  `ruff format --check .` would reformat 5 files. Acceptance: both commands clean.
+  `ruff format --check .` would reformat 4 files. Acceptance: both commands clean.
 - **4.3 Artifact naming.** v0.6 writes `sensory_spikes.parquet`, v0.7 writes
   `sensory_events.parquet` for the same concept.
 - **4.4 Scheduler exception scope.** Any `RuntimeError` becomes `ABORTED_SAFETY_LIMIT`

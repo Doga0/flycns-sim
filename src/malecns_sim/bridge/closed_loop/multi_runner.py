@@ -16,6 +16,7 @@ from malecns_sim.bridge.closed_loop.perturbation import JointTorque
 from malecns_sim.bridge.closed_loop.runner import body_fingerprint, digest
 from malecns_sim.bridge.closed_loop.scheduler import ClosedLoopScheduler
 from malecns_sim.bridge.decoder import MotorDecoder
+from malecns_sim.bridge.mapping import MotorMapping
 from malecns_sim.bridge.sensory.validate import validate_mapping as validate_sensory
 from malecns_sim.bridge.store import stage_output
 from malecns_sim.bridge.validate import validate_mapping as validate_motor
@@ -27,6 +28,85 @@ from malecns_sim.neural.backends.base import NeuralGraph
 from malecns_sim.neural.backends.brian2_lif import Brian2LIFBackend
 from malecns_sim.neural.config import load_config
 from malecns_sim.simulation.fly import build_fly
+
+
+def resolve_channels(config, catalogue, sim, graph_hash, catalogue_hash, observe):
+    """Legacy paired profiles or independently declared, explicitly resolved endpoints."""
+    independent = config["version"] == "independent-io-v1"
+    if independent and "channels" in config:
+        raise ValueError("Independent configuration must not contain paired channels")
+    if independent and any(
+        not isinstance(config.get(k, []), list) for k in ("motor_channels", "sensory_channels")
+    ):
+        raise ValueError("Independent endpoints must be lists")
+    endpoints, hashes, cache = {}, {}, {}
+    sources = (
+        [
+            (kind, item)
+            for kind in ("motor", "sensory")
+            for item in config.get(kind + "_channels", ())
+        ]
+        if independent
+        else [(None, item) for item in config["channels"]]
+    )
+    seen = set()
+    for kind, item in sources:
+        name = item["id"]
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Endpoint ID must be a nonempty string")
+        if (kind, name) in seen:
+            raise ValueError("Duplicate endpoint ID")
+        seen.add((kind, name))
+        fields = (
+            {kind: item.get("mapping")}
+            if independent
+            else {k: item.get(k + "_mapping") for k in ("motor", "sensory")}
+        )
+        if not item.get("enabled", True):
+            if any(fields.values()):
+                raise ValueError("Disabled channel must not carry active mappings")
+            continue
+        if not all(fields.values()):
+            raise ValueError(
+                "Active channel needs explicit sensory and motor mappings"
+                if not independent
+                else "Active endpoint needs an explicit mapping"
+            )
+        endpoint = endpoints.setdefault(name, {})
+        recorded = hashes.setdefault(name, {"evidence_level": item["evidence_level"]})
+        for direction, path in fields.items():
+            key = (direction, str(path))
+            if key not in cache:
+                validator = validate_motor if direction == "motor" else validate_sensory
+                mapping = observe("mapping_validation", validator, path, catalogue, sim)
+                manifest_path = Path(path) / "manifest.json"
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                if (
+                    manifest["graph_manifest"] != graph_hash
+                    or manifest["catalogue_manifest"] != catalogue_hash
+                ):
+                    raise ValueError("Cross-channel graph/catalogue provenance mismatch")
+                cache[key] = (mapping, file_hashes(manifest_path))
+            mapping, fingerprint = cache[key]
+            if independent and direction == "motor":
+                selected = tuple(c for c in mapping.channels if c["name"] == name)
+                if len(selected) != 1:
+                    raise ValueError("Motor endpoint ID is absent from mapping artifact")
+                mapping = MotorMapping(
+                    mapping.policy,
+                    selected,
+                    tuple(r for r in mapping.rows if r["channel"] == name),
+                    mapping.motor_identity,
+                )
+            endpoint[direction] = mapping
+            recorded[direction] = fingerprint
+            if independent:
+                recorded.setdefault("evidence_by_direction", {})[direction] = item["evidence_level"]
+    channels = [
+        Channel(name, values.get("sensory"), values.get("motor"))
+        for name, values in endpoints.items()
+    ]
+    return channels, hashes
 
 
 def run_experiment(config, output, *, runtime_profile=None):
@@ -43,6 +123,7 @@ def run_experiment(config, output, *, runtime_profile=None):
     if config.get("version") not in {
         "closed-loop-multichannel-v1",
         "closed-loop-multichannel-load-v2",
+        "independent-io-v1",
     }:
         raise ValueError("Unknown multi-channel configuration")
     clocks = Clocks(**config["clocks"])
@@ -64,31 +145,9 @@ def run_experiment(config, output, *, runtime_profile=None):
         raise ValueError("Body and scheduler clocks differ")
     graph_hash = file_hashes(graph_path / "manifest.json")
     catalogue_hash = file_hashes(catalogue_path / "manifest.json")
-    channels, mapping_hashes = [], {}
-    for item in config["channels"]:
-        if not item.get("enabled", True):
-            if item.get("sensory_mapping") or item.get("motor_mapping"):
-                raise ValueError("Disabled channel must not carry active mappings")
-            continue
-        if not item.get("sensory_mapping") or not item.get("motor_mapping"):
-            raise ValueError("Active channel needs explicit sensory and motor mappings")
-        motor = observe("mapping_validation", validate_motor, item["motor_mapping"], catalogue, sim)
-        sensory = observe(
-            "mapping_validation", validate_sensory, item["sensory_mapping"], catalogue, sim
-        )
-        for path in (item["motor_mapping"], item["sensory_mapping"]):
-            manifest = json.loads((Path(path) / "manifest.json").read_text(encoding="utf-8"))
-            if (
-                manifest["graph_manifest"] != graph_hash
-                or manifest["catalogue_manifest"] != catalogue_hash
-            ):
-                raise ValueError("Cross-channel graph/catalogue provenance mismatch")
-        channels.append(Channel(item["id"], sensory, motor))
-        mapping_hashes[item["id"]] = {
-            "motor": file_hashes(Path(item["motor_mapping"]) / "manifest.json"),
-            "sensory": file_hashes(Path(item["sensory_mapping"]) / "manifest.json"),
-            "evidence_level": item["evidence_level"],
-        }
+    channels, mapping_hashes = resolve_channels(
+        config, catalogue, sim, graph_hash, catalogue_hash, observe
+    )
     registry = ChannelRegistry(
         channels, sensory_dt_ms=clocks.sensory_dt_ms, motor_dt_ms=clocks.motor_dt_ms
     )
@@ -131,6 +190,8 @@ def run_experiment(config, output, *, runtime_profile=None):
         "mapping_manifests": mapping_hashes,
         "shared_neural_networks": 1,
         "shared_physics_bodies": 1,
+        "activity_source": "CONNECTOME_DRIVEN",
+        "cns_simulated": True,
         "external_perturbations": [vars(p) for p in perturbations],
         "causal_order": (
             "read/encode at t; advance neural and old-target physics; decode/apply at boundary"
@@ -145,6 +206,7 @@ def run_experiment(config, output, *, runtime_profile=None):
         if not np.array_equal(graph.node_indices, np.arange(len(graph.body_ids))):
             raise ValueError("Closed loop requires full graph node identity")
         motor_mapping = registry.motor_mapping()
+        provenance["motor_population"] = list(motor_mapping.rows)
         monitored = sorted(
             set(registry.input_gains) | {r["node_index"] for r in motor_mapping.rows}
         )
@@ -156,12 +218,13 @@ def run_experiment(config, output, *, runtime_profile=None):
             seed=config["seed"],
             spike_record_nodes=monitored,
         )
-        observe(
-            "input_construction",
-            neural.configure_event_input,
-            list(registry.input_gains),
-            list(registry.input_gains.values()),
-        )
+        if registry.input_gains:
+            observe(
+                "input_construction",
+                neural.configure_event_input,
+                list(registry.input_gains),
+                list(registry.input_gains.values()),
+            )
         identity = {int(n): int(b) for n, b in zip(graph.node_indices, graph.body_ids)}
         try:
             import psutil

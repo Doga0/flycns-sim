@@ -104,10 +104,12 @@ class ClosedLoopScheduler:
         self.channel_by_actuator = {
             c["body"]["actuator_name"]: c["name"] for c in decoder.mapping.channels
         }
-        self.source_by_joint = {
-            c.motor.channels[0]["body"]["joint_name"]: {s["name"] for s in c.sensory.channels}
-            for c in getattr(encoder, "channels", ())
-        }
+        self.source_by_joint = {}
+        for c in getattr(encoder, "channels", ()):
+            for source in c.sensory.channels:
+                self.source_by_joint.setdefault(source["source"]["joint"], set()).add(
+                    source["name"]
+                )
         known_sensory = getattr(encoder, "channel_names", None)
         if known_sensory is not None and not self.sensory_clamped_channels <= known_sensory:
             raise ValueError("Unknown sensory clamp channel")
@@ -181,7 +183,7 @@ class ClosedLoopScheduler:
                         )
                     self.sensory_activity.extend(activity)
                     self.sensory_events.extend(events)
-                    if self.mode != "sensory_clamp":
+                    if self.mode != "sensory_clamp" and self.input_gains:
                         self.neural.inject_events([e for e in events if e["injected"]])
                 if self.measure_performance:
                     now = perf_counter()
@@ -276,7 +278,7 @@ class ClosedLoopScheduler:
                                     r["rate_hz"] for r in activity if r["joint"] == joint
                                 ),
                                 "sensory_events": sum(
-                                    r["source_channel"] in self.source_by_joint[joint]
+                                    r["source_channel"] in self.source_by_joint.get(joint, set())
                                     for r in events
                                 ),
                             }

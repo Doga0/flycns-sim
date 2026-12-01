@@ -1,5 +1,10 @@
 # v0.5: one-way motor bridge
 
+For the later audit of the existing 49-cell six-leg profile, independent I/O
+registry, controlled replay protocols and real-CNS observations, see
+[six-leg-interface.md](six-leg-interface.md). That coverage is six tibia actuators,
+not all 42 body actuators; the v0.5 decoder and reviewed profiles stay unchanged.
+
 The first body coupling is offline and causal:
 
 ```text

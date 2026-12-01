@@ -6,6 +6,7 @@ import matplotlib
 import mujoco
 import numpy as np
 import pandas as pd
+import pytest
 
 matplotlib.use("Agg")
 
@@ -35,7 +36,11 @@ def test_seek_replays_saved_pose_and_time(tmp_path, monkeypatch):
     )
     write_json(
         tmp_path / "provenance.json",
-        {"config": {"mode": "feedback_on"}, "body_model_sha256": body_fingerprint(sim.model)},
+        {
+            "config": {"mode": "feedback_on"},
+            "body_model_sha256": body_fingerprint(sim.model),
+            "activity_source": "TEST_SNAPSHOT",
+        },
     )
     tables = {
         "channel_timeline": {
@@ -87,3 +92,14 @@ def test_seek_replays_saved_pose_and_time(tmp_path, monkeypatch):
     multi_viewer.show(tmp_path)
     np.testing.assert_array_equal(sim.data.qpos, qpos[1])
     assert sim.data.time == 0.01
+    output = tmp_path / "saved.gif"
+    multi_viewer.render_replay(tmp_path, output, max_frames=2)
+    from PIL import Image
+
+    with Image.open(output) as frames:
+        assert frames.n_frames == 2
+        assert frames.size == (1280, 480)
+    np.testing.assert_array_equal(sim.data.qpos, qpos[1])
+    assert sim.data.time == 0.01  # Rendering never advances physics.
+    with pytest.raises(FileExistsError):
+        multi_viewer.render_replay(tmp_path, output)

@@ -129,6 +129,17 @@ Sensory direction (body → CNS), `bridge/sensory/`:
 
 ### `bridge/closed_loop/`: causal orchestration (v0.7–v0.9)
 
+v0.10.1 extends `ChannelRegistry` with optional independent directions while keeping
+the scheduler's order. `motor_channels` / `sensory_channels` are sorted subsets;
+the body reads their joint union once, and motor commands still apply together on
+the existing boundary. Empty directions yield no commands/events. Legacy paired
+profiles retain their contract. `multi_runner.resolve_channels` resolves immutable
+artifacts and selects explicit motor channels from a shared mapping artifact.
+`motor_coverage.py` audits all compiled actuators and every catalogued motor cell;
+`controlled_replay.py` runs labeled test traces without a neural engine;
+`motor_observation.py` gates real-CNS observations on the full LF regression.
+See [six-leg-interface.md](six-leg-interface.md).
+
 | File | Responsibility |
 | --- | --- |
 | `closed_loop/clocks.py` | `Clocks` with integer-ratio checks; `check()` asserts scheduler/neural/body times agree within 1e-7 ms |
@@ -202,7 +213,7 @@ All under git-ignored `data/` and `outputs/`:
 - `data/processed/malecns-v1.0/published-v1/`: graph, plus `io-v1/`, `bridge-v1/`,
   `bridge-six-leg-v1/`, `sensory-bridge-v1/`. `*-docker` siblings are Docker rebuilds
   used for comparisons.
-- `outputs/{neural,io,bridge,sensory_bridge,closed_loop,smoke_test}/<run>/`: experiment
+- `outputs/{neural,io,bridge,sensory_bridge,closed_loop,motor_interface,smoke_test}/<run>/`: experiment
   results; each has `provenance.json` and `report.json` or `summary.json` with artifact
   hashes.
 - v0.8.1 calibration traces live under a new `outputs/closed_loop/load_sweep_*/`

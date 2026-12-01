@@ -1,13 +1,60 @@
 # Project state
 
-Last verified: **2026-11-30**, for v0.9.4 instrumentation and the retained v0.9.3 results. Earlier
+Last verified: **2026-12-01**, after v0.10.1 independent-I/O verification. Earlier
 v0.7.x evidence below is retained as historical context; verify git and artifacts before
 relying on it.
 
 Legend: **[verified]** checked during this audit; **[recorded]** stated in repo docs or
 saved artifacts but not re-run; **[inferred]** reasoned from evidence; **[unknown]**.
 
-## Current stage: v0.9.4 selected runtime baseline complete
+## Current stage: v0.10.1 independent I/O and six-leg motor interface complete
+
+Completed work on `feat/v0.10.1-independent-io`: optional sensory/motor endpoints
+in the existing registry, an independent configuration schema, compiled-actuator
+coverage audit, separately labeled controlled replay and real-CNS observation
+tools, plus recorded-state GIF/telemetry support. Existing graph, LIF, encoder,
+decoder and reviewed v1 mappings remain unchanged.
+
+Verified: audit resolves **49 motor cells to 6/42 actuators**, one tibia pitch
+per leg; 36 actuators and 766 motor cells remain unmapped. All **12 controlled
+protocols passed on both Windows and Docker**, including individual legs,
+bilateral/all-leg, tripod, pulses and balanced coactivation. Test spikes/commands
+match exactly across platforms; maximum continuous difference is `2.8453e-11`.
+All-leg physical effects are `0.298–0.307 rad` versus matched neutral physics.
+These runs simulate **no CNS** and are not walking results. Opposite-view saved-state
+GIFs are available under `outputs/motor_interface/suite_windows_20261201/`.
+
+The four-condition 1000 ms LF regression passed **before** bilateral runs:
+`lf_gate_docker_20261201.json` preserves the `0.04249143999454241 rad` effect.
+The old paired LF/RF bilateral run also passes its preserved Linux reference.
+The new six-motor/two-sensory bilateral observation passes Windows/Docker
+comparison: LF has 3 motor spikes / 51 nonneutral commands; the other five groups
+have zero mapped spikes. All five 1000 ms Linux cases completed: no-input has
+zero CNS spikes/nonneutral targets; RF-only has 785 CNS spikes but zero mapped
+motor spikes; global motor clamp has 4 LF motor spikes but no applied commands.
+No warnings or nonfinite body states occurred; maximum drift is `9.4474e-11 ms`.
+The authenticated summary is `outputs/motor_interface/real_cns_report_20261201.json`.
+See [six-leg-interface.md](six-leg-interface.md) for commands and artifact locations.
+
+**Final checks, 2026-12-01:** `.venv/Scripts/python.exe -m pytest -q -p
+no:cacheprovider -o log_cli=false`: **161 passed, 0 failed, 0 skipped**, 20 upstream
+warnings, 396.82 s. `docker compose build` passed; the rebuilt standard image's
+independent-I/O/multichannel/viewer tests passed **13 tests**, 18 upstream warnings,
+118.76 s, without extra mounts. The final shared-joint neutral guard also passed
+the separate native six-test I/O/viewer check. All 11 touched Python files pass
+Ruff lint/format; global pre-existing lint/format debt is listed in the guide.
+
+Work is finished on `feat/v0.10.1-independent-io` (base `03ca620`). New outputs are
+under `outputs/motor_interface/`; existing artifacts were preserved. Next main
+stage is **v0.10.2 free-body, ground-contact and physical-units validation**.
+Standing and walking have not been demonstrated; only six tibia actuators are mapped.
+
+One new test initially failed with `Compiled body or resolved mapping differs from
+provenance`: its controller had already installed bounds on a reused model before
+the next artifact resolution. The test now uses a fresh compiled model; the strict
+validator was preserved. No scientific profile was adjusted.
+
+## v0.9.4 selected runtime baseline complete
 
 Completed work on `feat/v0.9.4-runtime-profiling`: optional observational phases
 in the multi-channel runner, accumulated Brian2 timings, sampled Python call
@@ -51,8 +98,9 @@ Commands are in the feature guide. Touched Python files pass Ruff. Global Ruff s
 has the pre-existing I001 in `cns/graph/query.py`; global format check still flags
 the same four unrelated files, listed in the feature guide.
 
-Next main task: **v0.10.1 independent sensory/motor channels and six-leg motor
-interface**, starting with controlled replay, separate from real CNS activation.
+At that milestone, the next main task was **v0.10.1 independent sensory/motor
+channels and six-leg motor interface**, reported above, with controlled replay
+separate from real CNS activation.
 RF pathway and sensory-subtype research remain independent. The owner requested
 a commit and PR for this completed v0.9.4 work.
 

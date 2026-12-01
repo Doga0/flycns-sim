@@ -1,4 +1,23 @@
-# malecns-sim — v0.9 runtime baseline
+# malecns-sim — independent I/O and six-leg motor interface
+
+v0.10.1 separates motor and sensory endpoints on one CNS/body. The reviewed
+six-leg mapping covers 49 motor cells and **6/42 actuators**, one tibia pitch
+per leg. Other joints remain explicitly unmapped.
+
+To exercise six-leg motion without a costly CNS run:
+
+```powershell
+uv run --frozen python -m malecns_sim.bridge.controlled_replay `
+    --suite --output outputs/motor_interface/my_controlled_suite
+uv run --frozen python -m malecns_sim.bridge.closed_loop.multi_viewer `
+    outputs/motor_interface/my_controlled_suite/all_legs/run --speed 0.2
+```
+
+This is **controlled motor replay**, not CNS-driven locomotion. Use new outputs;
+see the [six-leg interface guide](docs/six-leg-interface.md) for coverage, independent
+profiles, tripod/pulse tests, headless GIF export and gated real-CNS observations.
+
+## Runtime baseline
 
 v0.9.4 records 17 selected native/Docker baseline trials without changing the
 scientific model. Profiling preserves the recorded neural and physical results;
@@ -13,8 +32,8 @@ uv run --frozen python -m malecns_sim.bridge.closed_loop.runtime_benchmark `
 
 Use a new output path. See [runtime-profiling.md](docs/runtime-profiling.md) for
 profiling overhead checks, unchanged LF/bilateral workloads, cache limitations,
-Docker commands and measured results. Six-leg interfaces and reference walking
-are later stages; RF pathway research does not block them.
+Docker commands and measured results. The six-leg motor interface is described
+above; reference walking remains a later stage. RF pathway research does not block it.
 
 v0.9.3 completed eleven real MaleCNS trials with LF and RF tibia channels on
 one CNS and one MuJoCo body. LF produced a 0.04420 rad direct motor effect;

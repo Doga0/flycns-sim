@@ -16,11 +16,17 @@ from malecns_sim.simulation.smoke_test import check_state
 
 @dataclass(frozen=True)
 class Channel:
-    """One reviewed sensory/motor pair; no body IDs are inferred here."""
+    """Explicit motor, sensory or bidirectional endpoint; no identity inference."""
 
     name: str
-    sensory: object
-    motor: MotorMapping
+    sensory: object = None
+    motor: MotorMapping | None = None
+
+    @property
+    def joint(self):
+        if self.motor is not None:
+            return self.motor.channels[0]["body"]["joint_name"]
+        return self.sensory.channels[0]["source"]["joint"]
 
 
 class ChannelRegistry:
@@ -30,6 +36,9 @@ class ChannelRegistry:
         self.channels = tuple(sorted(channels, key=lambda c: c.name))
         if not self.channels or len({c.name for c in self.channels}) != len(self.channels):
             raise ValueError("Channels must have distinct names")
+        self.control_dt_ms = motor_dt_ms
+        self.motor_channels = tuple(c for c in self.channels if c.motor is not None)
+        self.sensory_channels = tuple(c for c in self.channels if c.sensory is not None)
         seen_nodes, seen_motors, seen_actuators, seen_names, seen_joints = (
             set(),
             set(),
@@ -38,68 +47,81 @@ class ChannelRegistry:
             set(),
         )
         for channel in self.channels:
-            if not channel.sensory.channels or len(channel.motor.channels) != 1:
-                raise ValueError("Each active channel needs sensory and one motor mapping")
-            if (
-                channel.sensory.sensory_dt_ms != sensory_dt_ms
-                or channel.motor.control_dt_ms != motor_dt_ms
-            ):
+            if channel.motor is None and channel.sensory is None:
+                raise ValueError("Each active channel needs an explicit mapping")
+            if channel.motor is not None and len(channel.motor.channels) != 1:
+                raise ValueError("Each motor endpoint needs one motor mapping")
+            if channel.sensory is not None:
+                if not channel.sensory.channels:
+                    raise ValueError("Empty sensory mapping")
+                if channel.sensory.sensory_dt_ms != sensory_dt_ms:
+                    raise ValueError("Channel clock differs from scheduler clock")
+                sensory_names = [s["name"] for s in channel.sensory.channels]
+                nodes = [n for s in channel.sensory.channels for n in s["nodes"]]
+                if any(s["source"]["joint"] != channel.joint for s in channel.sensory.channels):
+                    raise ValueError("Sensory/motor joint differs within channel")
+                if (
+                    len(nodes) != len(set(nodes))
+                    or seen_nodes & set(nodes)
+                    or len(sensory_names) != len(set(sensory_names))
+                    or seen_names & set(sensory_names)
+                ):
+                    raise ValueError("Sensory node or name collision")
+                seen_nodes.update(nodes)
+                seen_names.update(sensory_names)
+            if channel.motor is None:
+                continue
+            if channel.motor.control_dt_ms != motor_dt_ms:
                 raise ValueError("Channel clock differs from scheduler clock")
             motor = channel.motor.channels[0]
-            sensory_names = [s["name"] for s in channel.sensory.channels]
-            nodes = [n for s in channel.sensory.channels for n in s["nodes"]]
-            if any(
-                s["source"]["joint"] != motor["body"]["joint_name"]
-                for s in channel.sensory.channels
-            ):
-                raise ValueError("Sensory/motor joint differs within channel")
+            if channel.name != motor["name"]:
+                raise ValueError("Motor endpoint ID must match its resolved channel name")
             motor_nodes = {r["node_index"] for r in channel.motor.rows}
             actuator = motor["body"]["actuator_name"]
             if (
-                len(nodes) != len(set(nodes))
-                or seen_nodes & set(nodes)
-                or seen_motors & motor_nodes
+                seen_motors & motor_nodes
                 or actuator in seen_actuators
                 or motor["body"]["joint_name"] in seen_joints
-                or len(sensory_names) != len(set(sensory_names))
-                or seen_names & set(sensory_names)
                 or motor["name"] in seen_names
             ):
                 raise ValueError("Channel node, name or actuator collision")
-            seen_nodes.update(nodes)
             seen_motors.update(motor_nodes)
             seen_actuators.add(actuator)
             seen_joints.add(motor["body"]["joint_name"])
-            seen_names.update((*sensory_names, motor["name"]))
+            seen_names.add(motor["name"])
         self.input_gains = {
             n: s["encoder"]["gain_mv"]
-            for c in self.channels
+            for c in self.sensory_channels
             for s in c.sensory.channels
             for n in s["nodes"]
         }
         self.motor_by_actuator = {
-            c.motor.channels[0]["body"]["actuator_name"]: c.name for c in self.channels
+            c.motor.channels[0]["body"]["actuator_name"]: c.name for c in self.motor_channels
         }
-        self.joints = {c.name: c.motor.channels[0]["body"]["joint_name"] for c in self.channels}
+        self.joints = {c.name: c.joint for c in self.channels}
         self.channel_by_source = {
-            s["name"]: c.name for c in self.channels for s in c.sensory.channels
+            s["name"]: c.name for c in self.sensory_channels for s in c.sensory.channels
         }
 
     def encoder(self, *, mode, seed):
         return MultiChannelEncoder(self, mode=mode, seed=seed)
 
     def motor_mapping(self):
-        first = self.channels[0].motor
+        policy = (
+            self.motor_channels[0].motor.policy
+            if self.motor_channels
+            else {"control_dt_ms": self.control_dt_ms}
+        )
         identity = {}
-        for channel in self.channels:
+        for channel in self.motor_channels:
             for node, body in channel.motor.motor_identity.items():
                 if node in identity and identity[node] != body:
                     raise ValueError("Motor node identity collision")
                 identity[node] = body
         return MotorMapping(
-            first.policy,
-            tuple(c.motor.channels[0] for c in self.channels),
-            tuple(row for c in self.channels for row in c.motor.rows),
+            policy,
+            tuple(c.motor.channels[0] for c in self.motor_channels),
+            tuple(row for c in self.motor_channels for row in c.motor.rows),
             identity,
         )
 
@@ -108,7 +130,12 @@ class MultiChannelEncoder:
     """All encoders consume the same pre-step body snapshot in stable channel order."""
 
     def __init__(self, registry, *, mode, seed):
-        self.channels = registry.channels
+        if mode not in {"explicit_spikes", "poisson"}:
+            raise ValueError("Unknown sensory mode")
+        if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed < 2**32:
+            raise ValueError("Invalid sensory seed")
+        self.channels = registry.sensory_channels
+        self.mode, self.seed = mode, seed
         self.encoders = {
             c.name: SensoryEncoder(c.sensory, mode=mode, seed=seed) for c in self.channels
         }
@@ -120,15 +147,17 @@ class MultiChannelEncoder:
             raise ValueError("Multi-channel encoder requires a joint-state snapshot")
         activity, spikes = [], []
         for channel in self.channels:
-            state = states.get(channel.motor.channels[0]["body"]["joint_name"])
+            state = states.get(channel.joint)
             if state is None:
                 raise ValueError(f"Missing body state for {channel.name}")
             result = self.encoders[channel.name].encode(state, start, end)
             activity.append(result.activity)
             spikes.append(result.spikes)
-        first = self.encoders[self.channels[0].name]
         return SensoryInput(
-            pa.concat_tables(activity), pa.concat_tables(spikes), first.mode, first.seed
+            pa.concat_tables(activity) if activity else pa.table({}),
+            pa.concat_tables(spikes) if spikes else pa.table({}),
+            self.mode,
+            self.seed,
         )
 
 
@@ -145,11 +174,23 @@ class MultiJointMuJoCoBody:
         self.torque_dofs = [p.dof(sim.model) for p in self.perturbations]
         if len(set(self.torque_dofs)) != len(self.torque_dofs):
             raise ValueError("Duplicate external torque joint")
-        for channel in registry.channels:
-            motor = channel.motor.channels[0]
-            joint, actuator = motor["body"]["joint_name"], motor["body"]["actuator_name"]
+        # A sensory alias must not replace the motor channel's reviewed neutral.
+        for channel in (*registry.motor_channels, *registry.sensory_channels):
+            joint = channel.joint
+            if joint in self.readers:
+                continue
+            actuator = (
+                channel.motor.channels[0]["body"]["actuator_name"]
+                if channel.motor is not None
+                else channel.sensory.channels[0]["source"].get("actuator")
+            )
             self.readers[joint] = JointStateReader(sim.model, joint, actuator)
-            self.neutrals[joint] = motor["body"]["neutral_position"]
+            reader = self.readers[joint]
+            self.neutrals[joint] = (
+                channel.motor.channels[0]["body"]["neutral_position"]
+                if channel.motor is not None
+                else float(sim.data.qpos[reader.qpos_address])
+            )
 
     @property
     def time_ms(self):
