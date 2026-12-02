@@ -1,4 +1,31 @@
-# malecns-sim — independent I/O and six-leg motor interface
+# malecns-sim — MaleCNS and FlyGym physical simulation
+
+## v0.10.2 free-body physics validation
+
+The FlyGym body in this repository **already has a free root** under gravity;
+it was not fixed in the previous experiments. v0.10.2 measures its initial
+clearance, passive fall, six-leg ground contacts and controlled motion of all
+42 actuators. These physics-only tests do not run MaleCNS or demonstrate
+standing or walking. The existing CNS-driven LF/RF and six-leg experiment
+configuration is preserved.
+
+```powershell
+uv run --frozen python -m malecns_sim.simulation.free_body `
+    --case passive_drop --output outputs/free_body/my_drop
+uv run --frozen python -m malecns_sim.simulation.free_body `
+    --case individual_actuators --output outputs/free_body/my_actuators
+uv run --frozen python -m malecns_sim.simulation.free_body `
+    --case multi_actuator --output outputs/free_body/my_multi
+uv run --frozen python -m malecns_sim.simulation.free_body_replay `
+    outputs/free_body/my_multi --episode 1 `
+    --output outputs/free_body/my_multi_replay
+```
+
+Each output path must be new. The replay command writes `replay.gif` and PNGs
+from saved body states. See the [free-body physics guide](docs/free-body-physics.md)
+for units, contact telemetry, results and Docker commands.
+
+## v0.10.1 independent I/O and six-leg motor interface
 
 v0.10.1 separates motor and sensory endpoints on one CNS/body. The reviewed
 six-leg mapping covers 49 motor cells and **6/42 actuators**, one tibia pitch
@@ -384,7 +411,9 @@ uv run pytest tests/test_graph.py -m "not graph" -q
 ```
 
 The Python 3.12 environment contains **MaleCNS v1.0**, the graph and neural model,
-and a **FlyGym 2.1 / MuJoCo 3.9** physical body. The CNS and body are **not connected yet**.
+and a **FlyGym 2.1 / MuJoCo 3.9** physical body. Earlier sections below document
+the v0.1 standalone workflow; later versions connect selected CNS motor and
+sensory channels through explicit bridge profiles.
 The working directory may be named `flycns-sim`; the Python package is `malecns_sim`.
 
 ```text
@@ -413,8 +442,9 @@ or biological behavior.
 
 Use the Docker workflow for your first run. **You do not need to download MaleCNS
 data to run the body.** Downloading data is an independent step.
-In v0.1, the fly is held in a neutral pose and interacts physically with the
-ground. Walking control and movement commands from the CNS are not implemented.
+In the v0.1 standalone body workflow, the joint actuators hold neutral targets
+while the free root moves under gravity. Later bridge experiments add selected
+CNS commands; walking has not been demonstrated.
 
 ## 1. Open the project directory
 

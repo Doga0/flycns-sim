@@ -38,6 +38,7 @@ packages = ["src/malecns_sim"]
 "configs/io" = "malecns_sim/io/profiles"
 "configs/bridge" = "malecns_sim/bridge/profiles"
 "configs/closed_loop" = "malecns_sim/bridge/closed_loop/profiles"
+"configs/physics" = "malecns_sim/simulation/profiles"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

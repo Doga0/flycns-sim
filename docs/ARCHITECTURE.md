@@ -23,9 +23,23 @@ console-script entry point. Paths below are relative to `src/malecns_sim/` unles
 Dependency rules (verified from imports): `cns` depends on nothing internal; `neural`
 depends on `cns.graph.store`; `io` depends on `cns`; `analysis` uses `cns`, `neural` and `bridge.store` only; `simulation` imports nothing from
 `cns` except `cns.graph.store.write_json` in `body_io.py`; `bridge` depends on all of them.
-The body is never driven by anything except `bridge/controller.py`.
+Neural-derived commands reach the body only through `bridge/controller.py`;
+the separate physics-only `simulation/free_body.py` can apply labeled small
+reference probes without CNS data.
 
 ## Layer by layer
+
+### `simulation/`: independent physical body and free-body probes (v0.10.2)
+
+`fly.py:build_fly()` remains the shared FlyGym builder. `FlatGroundWorld`
+already compiles a free root; earlier "fixed-root" descriptions were inaccurate.
+`physical_units.py` audits the compiled model and the 42 hinge correspondences.
+`ground_contact.py` reads ground-only contact pairs and distal-leg state.
+`free_body.py` runs physics-only passive drop, neutral pose, individual and
+simultaneous actuator probes under `configs/physics/free_body_validation_v1.yaml`.
+`free_body_replay.py` renders saved MuJoCo states; `free_body_compare.py`
+checks Windows/Docker telemetry and full saved poses within tolerance. These physical modules
+import neither neural nor CNS data. See [free-body-physics.md](free-body-physics.md).
 
 ### Observational runtime baseline (v0.9.4)
 

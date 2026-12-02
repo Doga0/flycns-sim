@@ -295,3 +295,28 @@ New decisions: append an entry with date, evidence, rationale, trade-offs.
   with a clock stub and zero neural networks. Real-CNS runs always use one full
   Brian2 backend and cannot consume that motor trace. Opposite-camera GIFs read
   saved poses only. Neither output is a locomotion or muscle-model claim.
+
+### D27. Audit the already-free FlyGym body before reference locomotion (2026-12-02)
+
+- **Evidence:** the existing `build_fly()` compiles `fly` as `mjJNT_FREE` with
+  three translational and three rotational DOFs, gravity `-9810` mm/s² and a
+  `ground_plane`. Its compiled SHA-256 matches saved v0.10.1 motor runs.
+  Therefore the prior "fixed-root" premise was incorrect; no root-mode switch
+  or new tethered model is needed for v0.10.2.
+- **Decision:** preserve the shared builder and all scientific/mapping profiles.
+  Add an immutable free-body **validation** profile and physics-only probes.
+  Passive drop explicitly disables actuation; neutral-position-hold and
+  reference-controlled actuator tests are labeled separately. CNS drive is
+  never inferred from these tests.
+- **Units:** FlyGym source establishes mm geometry and seconds. The compiled
+  numerical mass scale was measured, but its conversion to SI mass was not
+  established from inspected sources. Keep forces/torques in model units and
+  exclude the legacy 20 N·m external load from free-body probes.
+- **Trade-off:** contact duration and slip use 1 ms samples and distal geom
+  center motion. They are engineering observables, not calibrated sensory
+  physiology or exact contact-point kinematics. Standing and locomotion stay
+  unverified.
+- **Platform provenance:** compiled MuJoCo binary hashes differ across Windows
+  and Linux. Replays demand a matching hash on their own platform; cross-platform
+  validation checks the immutable profile, actuator/joint correspondence, exact
+  discrete fields and bounded numeric trajectories instead of equating binaries.
