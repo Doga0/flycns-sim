@@ -15,7 +15,7 @@ v0.9.2  synthetic cross-channel validation  (before bilateral MaleCNS)
 v0.9.3  bilateral MaleCNS loop              (engineering complete; RF motor target unmet)
 v0.9.4  runtime profiling                   (selected baseline complete; 17 trials)
 v0.10.1 independent I/O and six-leg motor interface (engineering complete)
-v0.10.2 free-body, ground contact and units audit
+v0.10.2 free-body, ground contact and units audit (physics-only complete)
 v0.10.3 standing and weight-bearing posture
 v0.10.4 external reference locomotion
 v0.11.1 descending neural control research
@@ -117,9 +117,12 @@ Windows and Docker full suites each passed 139 tests. See [closed-loop.md](close
   passed on both platforms; five real-CNS observations retained the RF negative
   outcome and only LF mapped activation. LF/legacy bilateral regressions and new
   bilateral Windows/Docker parity passed. See [six-leg-interface.md](six-leg-interface.md).
-- **v0.10.2 free-body simulation:** gravity, ground contacts, initial posture,
-  contact recording, balance/falls and an explicit units/actuator-scale audit.
-  Recording contact does not imply a CNS contact mapping.
+- **v0.10.2 free-body simulation (2026-12-02 physics-only validation):** the
+  existing FlyGym body was already free. Preserve it; audit gravity, units,
+  ground contacts, initial clearance, all 42 actuators, six simultaneous tibia
+  commands and recorded-state replay. Stable stance and SI mass conversion
+  remain open. See [free-body-physics.md](free-body-physics.md). Recording
+  contact does not imply a CNS contact mapping.
 - **v0.10.3 standing/posture:** support weight and measure balance/falls before a gait.
 - **v0.10.4 reference locomotion:** external controller validates body, actuators
   and recording; it is not connectome-driven locomotion.

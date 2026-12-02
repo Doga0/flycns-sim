@@ -1,6 +1,54 @@
 # Project state
 
-Last verified: **2026-12-01**, after v0.10.1 independent-I/O verification. Earlier
+Last verified: **2026-12-02**, v0.10.2 Windows physics validation on
+`feat/v0.10.2-free-body`. The earlier v0.10.1 results remain
+historical and its scientific/mapping profiles are unchanged.
+
+## Current stage: v0.10.2 free-body physics validation
+
+The existing FlyGym body was **already free**, contrary to the proposed
+fixed-root premise: first joint `fly` is `mjJNT_FREE`, with gravity
+`[0, 0, -9810]` mm/s² and a compiled `ground_plane`. The model SHA-256
+`d59b29c7…cbe4d09f3` matches saved v0.10.1 six-leg artifacts. The shared
+builder was not changed. A new physics-only validation profile audits units,
+ground contacts, initial clearance, passive drop, 42 individual actuators,
+six simultaneous tibia targets and recorded-state replay. No CNS runs or
+new neural/body mappings are part of this stage.
+
+**Windows results, 2026-12-02:** passive, actuation-disabled root drop was
+1.455417 mm over 100 ms; each of six legs had a recorded ground contact.
+Neutral initial distal-foot clearance had a conservative 0.576947 mm lower
+bound. All 42 individual actuator probes differed from matched neutral
+physics by 0.000657–0.004416 rad; six simultaneous tibia targets also had
+measurable effects. No warning or nonfinite state occurred. Saved-state GIF
+rendered from the final multi-actuator run. These are controlled physical
+tests, not CNS-driven walking or stable standing. FlyGym source establishes
+mm and seconds; SI mass/force/torque conversion remains unresolved.
+
+**Verification:** Windows full suite, `.venv/Scripts/python.exe -m pytest -q
+-p no:cacheprovider -o log_cli=false`: **167 passed**, 20 upstream warnings,
+422.97 s, before the final read-only platform-comparison test was added.
+The subsequent comparison and safety tests passed in the final physical +
+prior simulation focused suite: **12/12 Windows and 12/12 Docker**. The final
+Docker image built successfully.
+Four Docker physics runs matched Windows: exact row counts/discrete metadata,
+42/42 and 6/6 actuator coverage, and maximum continuous difference
+`4.82956e-11` across saved poses and all telemetry. Docker and Windows
+compiled binary hashes differ by platform; actuator/joint correspondence and
+profile hash match. Comparison artifact:
+`outputs/free_body/v0102_platform_compare_final_20261202.json`.
+All six touched Python files pass Ruff lint and format. Repository-wide Ruff
+still finds the pre-existing import-order issue in `cns/graph/query.py` and
+four pre-existing format findings; none is in v0.10.2 code.
+Outputs are under `outputs/free_body/v0102_windows_*_20261202/` and
+`outputs/free_body/v0102_docker_*_20261202/`;
+they are ignored by Git and must be preserved. See
+[free-body-physics.md](free-body-physics.md) for exact commands and limits.
+
+Next: v0.10.3 posture/weight support. This change contains no MCP settings
+or data/output artifacts.
+
+Previous milestone verified: **2026-12-01**, after v0.10.1 independent-I/O verification. Earlier
 v0.7.x evidence below is retained as historical context; verify git and artifacts before
 relying on it.
 
