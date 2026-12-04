@@ -16,7 +16,7 @@ v0.9.3  bilateral MaleCNS loop              (engineering complete; RF motor targ
 v0.9.4  runtime profiling                   (selected baseline complete; 17 trials)
 v0.10.1 independent I/O and six-leg motor interface (engineering complete)
 v0.10.2 free-body, ground contact and units audit (physics-only complete)
-v0.10.3 standing and weight-bearing posture
+v0.10.3 standing and weight-bearing posture (reference hold verified)
 v0.10.4 external reference locomotion
 v0.11.1 descending neural control research
 v0.11.2 hybrid CNS contribution to reference locomotion
@@ -123,7 +123,11 @@ Windows and Docker full suites each passed 139 tests. See [closed-loop.md](close
   commands and recorded-state replay. Stable stance and SI mass conversion
   remain open. See [free-body-physics.md](free-body-physics.md). Recording
   contact does not imply a CNS contact mapping.
-- **v0.10.3 standing/posture:** support weight and measure balance/falls before a gait.
+- **v0.10.3 standing/posture (2026-12-04):** FlyGym neutral targets copied to
+  a reviewed reference pose. Passive control fails; 1, 2 and 5 second position
+  holds support weight over measured foot contacts with positive COM margin.
+  Single-leg unloading and perturbation recovery remain secondary, unverified.
+  See [standing-posture.md](standing-posture.md).
 - **v0.10.4 reference locomotion:** external controller validates body, actuators
   and recording; it is not connectome-driven locomotion.
 - **v0.11 connectome-driven locomotion:** descending/premotor pathways, rhythmic

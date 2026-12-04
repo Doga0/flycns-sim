@@ -216,7 +216,7 @@ def _episode(sim, config, case, episode, drive, tables, replay):
                         "slip_distance_proxy_mm": slip_mm[leg],
                     }
                 )
-            fly_body = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "fly")
+            fly_body = int(model.jnt_bodyid[0])
             tables["body"].append(
                 {
                     "episode": episode,

@@ -52,6 +52,14 @@ def test_passive_drop_records_gravity_contacts_and_replays(tmp_path):
     assert report["ground_contact_rows"] > 0
     assert set(report["episodes"][0]["contacted_legs"]) == {leg.upper() for leg in LEGS}
     assert np.isfinite(pd.read_parquet(output / "body_states.parquet")["root_z_mm"]).all()
+    recorded = pd.read_parquet(output / "body_states.parquet").iloc[0]
+    reconstructed = build_fly()
+    with np.load(output / "replay.npz", allow_pickle=False) as replay:
+        reconstructed.data.qpos[:] = replay["qpos"][0]
+        reconstructed.data.qvel[:] = replay["qvel"][0]
+    mujoco.mj_forward(reconstructed.model, reconstructed.data)
+    root_body = int(reconstructed.model.jnt_bodyid[0])
+    assert recorded["com_z_mm"] == pytest.approx(reconstructed.data.subtree_com[root_body, 2])
     assert json.loads((output / "provenance.json").read_text())["neural_model"] is None
     with pytest.raises(FileExistsError):
         run("passive_drop", output)

@@ -320,3 +320,20 @@ New decisions: append an entry with date, evidence, rationale, trade-offs.
   and Linux. Replays demand a matching hash on their own platform; cross-platform
   validation checks the immutable profile, actuator/joint correspondence, exact
   discrete fields and bounded numeric trajectories instead of equating binaries.
+
+### D28. Use FlyGym's neutral pose as the first standing reference (2026-12-04)
+
+- **Evidence:** the installed NeuroMechFly package exposes a neutral preset but
+  no distinct standing preset. A one-second neutral position hold settles with
+  five or six tarsus contacts and model-unit ground support near body weight.
+- **Decision:** copy all 42 compiled neutral actuator targets into a separate
+  immutable reference-pose YAML. Keep the body builder, gain, graph, LIF and
+  bridge mappings unchanged. Compare passive, original neutral and the copied
+  reference; only introduce posture feedback if static hold fails.
+- **Gate:** evaluate the last 500 ms using measured support, COM/contact polygon,
+  root height/orientation/speed and absence of non-foot ground contact. The
+  numerical limits are frozen in `standing_v1.yaml` before endurance acceptance.
+- **Correction:** v0.10.2 COM telemetry indexed a nonexistent `fly` body name
+  (`mj_name2id` returned -1). Standing and future free-body runs use
+  `model.jnt_bodyid[0]`. Historical v0.10.2 COM columns are invalid; other
+  recorded root and contact data are unaffected.

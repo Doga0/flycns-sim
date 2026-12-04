@@ -1,5 +1,22 @@
 # malecns-sim — MaleCNS and FlyGym physical simulation
 
+## v0.10.3 reference standing
+
+The free-root FlyGym body can support its model weight using its existing 42
+neutral position actuators. The separately versioned standing pose copies
+those targets. Passive control fails the same standing gate. This is an
+engineering reference behavior: no CNS simulation, sensory feedback or
+walking is involved.
+
+```powershell
+uv run --frozen python -m malecns_sim.simulation.standing `
+    --case reference --duration-ms 2000 `
+    --output outputs/standing/my_reference
+```
+
+See [standing and posture](docs/standing-posture.md) for the frozen support
+criteria, passive comparison, 5-second result and saved-state GIF.
+
 ## v0.10.2 free-body physics validation
 
 The FlyGym body in this repository **already has a free root** under gravity;

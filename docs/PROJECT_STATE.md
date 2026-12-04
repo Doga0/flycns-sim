@@ -1,6 +1,42 @@
 # Project state
 
-Last verified: **2026-12-02**, v0.10.2 Windows physics validation on
+Last verified: **2026-12-04**, v0.10.3 reference standing on
+`feat/v0.10.3-standing`. The previous v0.10.2 section is retained below.
+
+## Current stage: v0.10.3 standing and model-unit weight support
+
+FlyGym's existing free-root neutral keyframe is now an explicit, 42-target
+versioned reference pose. No new controller or body builder was required.
+Windows physics-only experiments: passive 500 ms **failed** the frozen
+standing gate; neutral 1000 ms and reference 2000/5000 ms **passed**.
+The 5000 ms final-window mean support ratio is `1.001223`, minimum foot
+count 5, minimum COM margin `1.092632 mm`, root-height span `4.28e-5 mm`,
+and non-foot ground contacts 0. The model weight is `10.0484811` in model
+force units. A ten-frame recorded-state GIF is saved under
+`outputs/standing/v0103_reference_5s_replay_20261204/`.
+
+Important correction: historical v0.10.2 COM columns are invalid because
+they indexed an unknown `fly` body name. The root trajectories and contacts
+are unaffected. The new reader uses `model.jnt_bodyid[0]`; do not analyze
+the old COM values. See [standing-posture.md](standing-posture.md).
+
+Focused tests: `pytest tests/test_standing.py tests/test_free_body.py
+tests/test_simulation.py -q -p no:cacheprovider -o log_cli=false` **14/14 on
+Windows and Docker**; Docker image built. The 501-row, 5-second standing
+timeline matched across platforms with maximum finite difference `4.35e-12`
+and identical missing-value masks. Windows full suite,
+`.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider -o log_cli=false`:
+**171 passed**, 20 upstream warnings, 397.76 s. The final 1000 ms neutral
+and reference state tables match exactly (101 rows). This branch is
+uncommitted; existing scientific profiles and
+ignored data/output artifacts were preserved. Next: v0.10.4 reference
+locomotion; unloading and perturbation recovery remain optional v0.10.3 work.
+After the full suite, a focused COM-regression assertion was added and passed
+separately (`tests/test_free_body.py::test_passive_drop_records_gravity_contacts_and_replays`,
+**1 passed**). The touched Python files pass Ruff; global lint still reports
+the pre-existing import-order finding in `cns/graph/query.py`.
+
+Previous milestone verified: **2026-12-02**, v0.10.2 Windows physics validation on
 `feat/v0.10.2-free-body`. The earlier v0.10.1 results remain
 historical and its scientific/mapping profiles are unchanged.
 
