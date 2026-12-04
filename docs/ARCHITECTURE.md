@@ -40,6 +40,9 @@ simultaneous actuator probes under `configs/physics/free_body_validation_v1.yaml
 `free_body_replay.py` renders saved MuJoCo states; `free_body_compare.py`
 checks Windows/Docker telemetry and full saved poses within tolerance. These physical modules
 import neither neural nor CNS data. See [free-body-physics.md](free-body-physics.md).
+`standing.py` uses the same body with a versioned 42-target reference pose,
+contact-frame force, support polygon and final-window standing gate; no CNS
+data is read. See [standing-posture.md](standing-posture.md).
 
 ### Observational runtime baseline (v0.9.4)
 
