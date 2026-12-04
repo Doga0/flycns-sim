@@ -337,3 +337,17 @@ New decisions: append an entry with date, evidence, rationale, trade-offs.
   (`mj_name2id` returned -1). Standing and future free-body runs use
   `model.jnt_bodyid[0]`. Historical v0.10.2 COM columns are invalid; other
   recorded root and contact data are unaffected.
+
+### D29. Keep upstream CPG locomotion on a separate body (2026-12-05)
+
+- **Evidence:** installed FlyGym 2.1 demo fly has 42 leg position plus six
+  tarsal adhesion actuators, with a different skeleton order and actuator
+  tuning from the shared 42-actuator `build_fly()` body. Its 2-second CPG pilot
+  advanced 28.177612 mm; same-body static targets advanced 0.093603 mm.
+- **Decision:** use the upstream demo fly and CPG via FlyGym `Simulation` in a
+  separately fingerprinted physics-only locomotion profile. Preserve all
+  CNS/bridge mappings and scientific profiles. Command adhesion explicitly,
+  compare an adhesion-off condition, record contacts and replayable states.
+- **Limits:** this validates physical reference walking, not CNS-driven gait,
+  biological speed or exact contact-point slip. Rostrum–abdomen center distance
+  is a body-length proxy. SI mass conversion remains unresolved.

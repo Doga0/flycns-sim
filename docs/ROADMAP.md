@@ -128,8 +128,11 @@ Windows and Docker full suites each passed 139 tests. See [closed-loop.md](close
   holds support weight over measured foot contacts with positive COM margin.
   Single-leg unloading and perturbation recovery remain secondary, unverified.
   See [standing-posture.md](standing-posture.md).
-- **v0.10.4 reference locomotion:** external controller validates body, actuators
-  and recording; it is not connectome-driven locomotion.
+- **v0.10.4 reference locomotion (2026-12-05):** upstream FlyGym tripod CPG
+  walks a separate 48-actuator locomotion body. A two-second pilot and
+  same-body standing control establish forward movement and measured stance/
+  swing across six legs. See [reference-locomotion.md](reference-locomotion.md).
+  This is not connectome-driven locomotion.
 - **v0.11 connectome-driven locomotion:** descending/premotor pathways, rhythmic
   activity, coordination and proprioception are research, with no assumed gait.
 - **v1.0 experimental platform:** validated interfaces and benchmark API.

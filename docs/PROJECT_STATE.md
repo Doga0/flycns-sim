@@ -1,9 +1,48 @@
 # Project state
 
+Last verified: **2026-12-05**, v0.10.4 physics-only FlyGym reference
+locomotion on `feat/v0.10.4-reference-locomotion`. This branch has uncommitted
+implementation and documentation; no scientific v1 profile was edited.
+
+## Current stage: v0.10.4 reference locomotion
+
+The locally installed FlyGym 2.1 `flygym_demo.complex_terrain` CPG and
+preprogrammed step data run on a separately fingerprinted free-root locomotion
+body (42 leg position plus six tarsal adhesion actuators). The old 42-actuator
+body, MaleCNS/LIF and bridge profiles remain unchanged. A 2-second Windows
+seed-42 CPG run advanced **28.177612 mm** in the initial anatomical forward
+direction (12.55 rostrum–abdomen center-length proxies), while same-body static
+control drifted **0.093603 mm**. All six feet had repeated measured stance/
+swing transitions, no non-foot ground contact, minimum root height 0.781716 mm
+and no MuJoCo warnings. Adhesion-off control still advanced 22.219565 mm;
+adhesion changed the measured outcome but was not necessary for motion in this
+pilot. Five/ten-second runs advanced 71.560935/143.423012 mm with no warnings.
+These are **external-controller physical walking** results, not CNS gait.
+
+Acceptance comparison and a 24-frame tracking-camera saved-state GIF plus
+measured ground-contact diagram are in `outputs/locomotion/` (ignored).
+The 2-second comparison command passed. Docker image build, 2-second CPG and
+static controls, three focused tests and OSMesa saved-state replay passed. All
+48 control traces and sampled ground-contact flags match Windows exactly;
+maximum saved-state numeric difference is `1.12e-6` and telemetry difference
+`2.24e-7`. See
+[reference-locomotion.md](reference-locomotion.md) for commands, assumptions and
+limits. Windows full regression command,
+`.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider -o log_cli=false`,
+passed **174/174** with 20 upstream warnings in 205.55 s. Touched Python
+files pass Ruff check and format.
+Global Ruff check retains the pre-existing I001 in `cns/graph/query.py`;
+global format check flags four pre-existing unrelated files. `git diff --check`
+passed.
+Historical v0.10.2 COM columns remain invalid.
+
+Next: v0.11 descending pathway and hybrid-control research. Standing unloading
+and perturbation recovery remain optional; SI mass conversion is unresolved.
+
 Last verified: **2026-12-04**, v0.10.3 reference standing on
 `feat/v0.10.3-standing`. The previous v0.10.2 section is retained below.
 
-## Current stage: v0.10.3 standing and model-unit weight support
+## Prior stage: v0.10.3 standing and model-unit weight support
 
 FlyGym's existing free-root neutral keyframe is now an explicit, 42-target
 versioned reference pose. No new controller or body builder was required.
@@ -27,10 +66,9 @@ timeline matched across platforms with maximum finite difference `4.35e-12`
 and identical missing-value masks. Windows full suite,
 `.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider -o log_cli=false`:
 **171 passed**, 20 upstream warnings, 397.76 s. The final 1000 ms neutral
-and reference state tables match exactly (101 rows). This branch is
-uncommitted; existing scientific profiles and
-ignored data/output artifacts were preserved. Next: v0.10.4 reference
-locomotion; unloading and perturbation recovery remain optional v0.10.3 work.
+and reference state tables match exactly (101 rows). This work was committed
+as `f90b221`; existing scientific profiles and ignored data/output artifacts
+were preserved. Unloading and perturbation recovery remain optional v0.10.3 work.
 After the full suite, a focused COM-regression assertion was added and passed
 separately (`tests/test_free_body.py::test_passive_drop_records_gravity_contacts_and_replays`,
 **1 passed**). The touched Python files pass Ruff; global lint still reports
