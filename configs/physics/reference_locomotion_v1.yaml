@@ -1,0 +1,11 @@
+version: reference-locomotion-v1
+body_builder: flygym-demo-complex-terrain-v2.1
+terrain: flat_ground_world
+controller: tripod_cpg
+physics_dt_ms: 0.1
+duration_ms: 2000
+sample_dt_ms: 10
+seed: 42
+adhesion: true
+start_height_mm: 0.7
+max_duration_ms: 10000

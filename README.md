@@ -1,5 +1,21 @@
 # malecns-sim — MaleCNS and FlyGym physical simulation
 
+## v0.10.4 reference walking
+
+Run FlyGym 2.1's tripod CPG on its separate free-body locomotion fly. This
+uses 42 joint targets and six adhesion commands; MaleCNS is not run.
+
+```powershell
+uv run --frozen python -m malecns_sim.simulation.locomotion --output outputs/locomotion/my_walk
+uv run --frozen python -m malecns_sim.simulation.locomotion --condition standing --output outputs/locomotion/my_static
+uv run --frozen python -m malecns_sim.simulation.locomotion_report outputs/locomotion/my_walk outputs/locomotion/my_static
+uv run --frozen python -m malecns_sim.simulation.locomotion_replay outputs/locomotion/my_walk --output outputs/locomotion/my_video
+```
+
+The last command writes a GIF, PNG frames, and a measured foot-contact gait
+diagram. Use new output paths on every run. See
+[reference locomotion](docs/reference-locomotion.md) for evidence and limits.
+
 ## v0.10.3 reference standing
 
 The free-root FlyGym body can support its model weight using its existing 42

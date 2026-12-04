@@ -43,6 +43,12 @@ import neither neural nor CNS data. See [free-body-physics.md](free-body-physics
 `standing.py` uses the same body with a versioned 42-target reference pose,
 contact-frame force, support polygon and final-window standing gate; no CNS
 data is read. See [standing-posture.md](standing-posture.md).
+`locomotion.py` builds a separate FlyGym 2.1 demo fly (42 position plus six
+adhesion actuators) and runs the upstream tripod CPG. `locomotion_report.py`
+compares measured forward motion and six-leg foot contact against a same-body
+static control. `locomotion_replay.py` renders saved states and contact gait
+diagram. No CNS or bridge object is imported; existing body fingerprints are
+unchanged. See [reference-locomotion.md](reference-locomotion.md).
 
 ### Observational runtime baseline (v0.9.4)
 
