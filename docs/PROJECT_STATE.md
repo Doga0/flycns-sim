@@ -1,10 +1,65 @@
 # Project state
 
-Last verified: **2026-12-05**, v0.10.4 physics-only FlyGym reference
-locomotion on `feat/v0.10.4-reference-locomotion`. This branch has uncommitted
-implementation and documentation; no scientific v1 profile was edited.
+Last verified: **2026-12-05**, branch `feat/v0.11.1-neural-locomotion`,
+working tree contains uncommitted v0.11.1 research code, profile, tests and
+documentation. v0.10.4 was committed as `9429de5`; the older statement below
+that it was uncommitted is historical. No data or existing output was overwritten.
+The audit, experiment, analysis and documentation changes are finished and
+tested; the broader v0.11.1 **scientific research gate remains open** because
+the full Nature supplement, an unrelated matched DN control and an upstream
+rate-model reproduction have not been completed. The functional rhythm target
+was not met robustly under the current LIF protocol.
 
-## Current stage: v0.10.4 reference locomotion
+## Current stage: v0.11.1 neural-only locomotion research
+
+The Pugliese et al. 2026 DOI and released code commit were checked by CLI.
+The source mini-circuit and local `mancBodyid` fields identify exact MaleCNS
+v1.0 DNg100/DNb08 and T1L E1/E2/I1 body IDs. The new research profile and
+audit select 407 observation cells (381 leg motor, 18 core-type candidates,
+eight descending), with 696 selected directed edges and 17,373 contacts.
+Only the three T1L core cells have an exact MANC-to-MaleCNS crosswalk; the
+other 15 are type-level candidates. Neither the graph nor v1 LIF/mapping
+profiles changed. See [neural-locomotion-research.md](neural-locomotion-research.md).
+
+Windows pilot: full 166,700-node, 25,582,938-edge LIF, DNg100-L seed 42,
+300 ms duration / 50–250 ms stationary Poisson drive: 12 source spikes,
+91,675 total CNS spikes, 259 observed leg motor spikes, 37 in the reviewed
+49-cell tibia subset. The 300 ms rhythm diagnostic found **no qualified
+population**. A 2 s no-input control produced zero spikes. The 2 s DNg100-L,
+-R and bilateral runs produced respectively 1,539,573 / 157,559 / 1,556,835
+CNS spikes and 2,671 / 1,493 / 2,745 leg-motor spikes. None passed the
+across-population rhythm gate except one DNg100-L middle-leg right subgroup
+candidate at 15.56 Hz (999-permutation p=0.003, BH q=0.048 over 16 tested
+populations). The whole motor population and reviewed mapped cells do not
+qualify. Identically timed
+seed-43/44 DNg100-L runs had 2,709/2,572 leg-motor spikes and no candidate.
+The single seed-42 subgroup hit did **not** replicate (1/3 seeds); there is
+no seed-robust motor rhythm in this tested protocol.
+DNb08- and DNg97-bilateral 2 s comparisons produced 1,016 and 2,564 observed
+leg-motor spikes respectively, with no qualified rhythm population.
+These are neural activity results, not a walking or CPG claim.
+
+Focused test: `.venv/Scripts/python.exe -m pytest
+tests/analysis/test_neural_locomotion.py -q`: **3 passed** on Windows and
+`docker compose run --rm sim pytest tests/analysis/test_neural_locomotion.py -q`:
+**3 passed** after the final image build. New analysis files pass Ruff check.
+The 300 ms DNg100-L full-CNS Windows/Docker run matched exactly: 294 observed
+spikes with identical times and IDs, population activity, count fields,
+provenance and 29-population rhythm diagnostics. Windows full regression,
+`.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider -o log_cli=false`:
+**177 passed, 20 upstream Brian2 warnings** in 210.15 s. Repo-wide Ruff
+still finds the pre-existing I001 in `cns/graph/query.py`; repo-wide format
+flags four pre-existing files, while touched Python files pass both checks.
+`git diff --check` passed. The full paper/supplement and large Zenodo data
+were not independently reviewed. Next: reproduce the upstream rate model in
+its own environment, review an unrelated descending control, and audit the
+locomotion-body mapping before any hybrid experiment.
+
+Last verified: **2026-12-05**, v0.10.4 physics-only FlyGym reference
+locomotion on `feat/v0.10.4-reference-locomotion` (committed as `9429de5`).
+No scientific v1 profile was edited.
+
+## Prior stage: v0.10.4 reference locomotion
 
 The locally installed FlyGym 2.1 `flygym_demo.complex_terrain` CPG and
 preprogrammed step data run on a separately fingerprinted free-root locomotion

@@ -1,5 +1,28 @@
 # malecns-sim — MaleCNS and FlyGym physical simulation
 
+## v0.11.1 neural locomotion research
+
+The physical fly already walks under an **external** FlyGym CPG. The current
+research asks whether the unchanged MaleCNS v1.0 graph and Shiu LIF produce
+leg-motor rhythms under nonperiodic descending-neuron drive. These experiments
+run no MuJoCo body and make no CNS-walking claim.
+
+```powershell
+uv run --frozen python -m malecns_sim.analysis.neural_locomotion_audit `
+    --output outputs/analysis/my_cpg_audit
+uv run --frozen python -m malecns_sim.analysis.neural_locomotion_experiment `
+    --audit outputs/analysis/my_cpg_audit --condition DNg100_L --seed 42 `
+    --output outputs/analysis/my_dng100_left
+uv run --frozen python -m malecns_sim.analysis.neural_locomotion_rhythm `
+    outputs/analysis/my_dng100_left --audit outputs/analysis/my_cpg_audit `
+    --output outputs/analysis/my_dng100_left_rhythm
+```
+
+The full-CNS 2-second run takes minutes and several GB of RAM. Each output
+directory must be new. Run `--condition no_input` in a separate output for
+the baseline. Exact cell identities, published-code evidence, results and
+scientific limits are in [neural locomotion research](docs/neural-locomotion-research.md).
+
 ## v0.10.4 reference walking
 
 Run FlyGym 2.1's tripod CPG on its separate free-body locomotion fly. This

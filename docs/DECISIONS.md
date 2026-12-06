@@ -351,3 +351,20 @@ New decisions: append an entry with date, evidence, rationale, trade-offs.
 - **Limits:** this validates physical reference walking, not CNS-driven gait,
   biological speed or exact contact-point slip. Rostrum–abdomen center distance
   is a body-length proxy. SI mass conversion remains unresolved.
+
+### D30. Investigate neural rhythm without transferring the published model (2026-12-05)
+
+- **Evidence:** the released Pugliese et al. repository contains a MANC T1
+  mini-circuit and rate-model DNg100/DNb08 configurations. Local MaleCNS v1.0
+  `mancBodyid` metadata supports an exact T1L E1/E2/I1 crosswalk despite two
+  changed type labels. The locomotion body differs from the CNS bridge body.
+- **Decision:** retain `published-v1` and `shiu-lif-v1`; run neural-only,
+  stationary (nonperiodic expectation) descending inputs on the full graph.
+  Monitor exact reviewed DNs, core candidates and all curated leg motor cells
+  without making new actuator mappings. Use selective spike recording and
+  hash-linked outputs. Treat any rhythm classifier as a diagnostic that needs
+  control and seed replication before interpretation.
+- **Boundary:** MANC input amplitudes/body IDs are not MaleCNS v1.0 LIF
+  parameters/IDs. The other core-type cells are candidates, not exact
+  publication-verified rhythm cells. No CNS-to-locomotion-body integration
+  before a new body compatibility audit. Preserve negative findings.

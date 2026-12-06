@@ -190,7 +190,7 @@ sensory events and decodes motor spikes while withholding actuator application.
 The separate `multichannel_lf_v1.yaml` is a no-load architecture probe with LF
 enabled and RF disabled pending explicit mapping. See [multichannel.md](multichannel.md).
 
-### `analysis/`: read-only diagnostics (v0.7.x and v0.8.2)
+### `analysis/`: read-only diagnostics and neural-only research
 
 | File | Responsibility |
 | --- | --- |
@@ -199,11 +199,17 @@ enabled and RF disabled pending explicit mapping. See [multichannel.md](multicha
 | `analysis/pathway_report.py` | CLI: joins an audit and a sweep (hash-checked) → delivered drive per motor neuron by sign/NT/layer, active neurons, benchmark JSON and Markdown |
 | `analysis/activation_sweep.py` | CLI: drive the sensory population (volleys, Poisson rates) in the full LIF, no body → motor spike/latency matrix, layer activity |
 | `analysis/sensory_annotation_audit.py` | v0.8.2 read-only join of 23 reviewed LF cells, pathway and prior subtype sweeps; keeps type analogy separate from cell physiology and writes provenance-hashed research artifacts |
+| `analysis/neural_locomotion_audit.py` | v0.11.1 exact DNg/core crosswalk against `io-v1`, selected-edge anatomy and leg-motor observation set |
+| `analysis/neural_locomotion_experiment.py` | Full existing Shiu LIF, stationary descending drive, selective 407-cell spike monitoring; no body |
+| `analysis/neural_locomotion_rhythm.py` | Post-run spectral, autocorrelation and conditional inter-leg phase diagnostics |
 
 Depends on `cns.graph`, `neural` and `bridge.store`. The audit runs no dynamics; the sweep
 runs the LIF only. Neither touches the body or changes a profile. Guides: [pathway-audit.md](pathway-audit.md), [lf-tibia-pathway-report.md](lf-tibia-pathway-report.md).
 The sensory audit reads prior artifacts without running the LIF; see
 [sensory-characterization.md](sensory-characterization.md).
+The v0.11.1 research pipeline writes new, hash-linked artifacts under
+`outputs/analysis/` and never writes a mapping or commands a FlyGym actuator;
+see [neural-locomotion-research.md](neural-locomotion-research.md).
 
 ## Closed-loop data flow (one 1 ms tick)
 
