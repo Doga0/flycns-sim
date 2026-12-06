@@ -34,22 +34,15 @@ Read this file fully before changing anything.
   a result, choose a "lucky" seed, inject artificial motor spikes into real-data runs, or
   relabel other motor cells to make an acceptance gate pass. New mappings use explicit,
   reviewed body IDs in a versioned YAML profile. See DECISIONS.md D5–D8.
-- **Current phase: v0.10.1 independent I/O and six-leg motor interface complete; next v0.10.2.**
-  See `docs/six-leg-interface.md`. Controlled replay is explicitly artificial and
-  runs without a CNS; real observations must pass the current full LF regression.
-  Preserve the 6/42 actuator coverage limit and distinguish replay from CNS output.
-  See `docs/runtime-profiling.md` for measured scope and deferred 5000 ms/cold-cache
-  cases. Preserve the engine/scientific profiles while changing interface coverage.
-  RF had sensory/CNS activity but zero mapped tibia motor spikes; do not claim
-  direct RF CNS motor control or tune v1 profiles to force it. v0.9.1–v0.9.2
-  architecture and synthetic tests are complete. The full 1000 ms LF physical
-  regression must pass before bilateral CNS runs. RF profiles use explicitly
-  audited released IDs, with independent physics-only load calibration.
-  v0.8.1 physical
-  feedback and v0.8.2 sensory audit are complete; v0.8.3 continues as an
-  independent research branch. Do not tag v0.7 `0.7.0`, change v1 graph, LIF,
-  mappings, encoder or decoder to force an effect, or invent RF mappings.
-  See DECISIONS.md D19–D24 and ROADMAP §4.
+- **Current phase: v0.11.1 neural-only locomotion research.** v0.10.4's
+  10-second walk uses a separate FlyGym CPG body, not MaleCNS. Audit exact
+  MaleCNS v1.0 cell IDs before using published MANC identities; keep the
+  graph, Shiu LIF and bridge v1 profiles frozen. A motor spike or spectral
+  peak does not prove a walking CPG. The CNS bridge has only 6/42 actuator
+  coverage and has not been validated on the 48-actuator locomotion body.
+  RF direct motor activation remains unverified. Preserve negative results
+  and the v0.7 version boundary. See `docs/neural-locomotion-research.md`,
+  `docs/reference-locomotion.md`, DECISIONS D29–D30 and ROADMAP §4.
 - **Label assumptions.** Engineering conventions (decoder gains, encoder transfer functions,
   actuator bounds, safety guards) are labeled as such in configs and reports. Do not
   describe them as biological facts.

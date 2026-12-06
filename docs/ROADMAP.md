@@ -17,10 +17,11 @@ v0.9.4  runtime profiling                   (selected baseline complete; 17 tria
 v0.10.1 independent I/O and six-leg motor interface (engineering complete)
 v0.10.2 free-body, ground contact and units audit (physics-only complete)
 v0.10.3 standing and weight-bearing posture (reference hold verified)
-v0.10.4 external reference locomotion
-v0.11.1 descending neural control research
+v0.10.4 external reference locomotion        (complete; 10 s physical walk)
+v0.11.1 descending neural locomotion research (current; neural-only)
 v0.11.2 hybrid CNS contribution to reference locomotion
-v0.11.3 connectome-driven rhythm and coordination research
+v0.11.3 neural rhythm-driven locomotion, if neural rhythm is validated
+v0.12   direct motor locomotion research (mapping and feedback dependent)
 v1.0    general experimental platform
 v1.x    learning and performance work
 ```
@@ -135,6 +136,12 @@ Windows and Docker full suites each passed 139 tests. See [closed-loop.md](close
   This is not connectome-driven locomotion.
 - **v0.11 connectome-driven locomotion:** descending/premotor pathways, rhythmic
   activity, coordination and proprioception are research, with no assumed gait.
+  v0.11.1 starts with [neural-only DNg100/DNb08 and core-circuit audits](neural-locomotion-research.md)
+  under the unchanged Shiu LIF. A qualified neural rhythm and an anatomically
+  compatible locomotion-body bridge are separate gates before hybrid walking.
+  Motor mapping expansion remains independent research: six reviewed tibia
+  actuators of 42 on the CNS body, and no transfer of those artifacts to the
+  separately fingerprinted 48-actuator locomotion body without an audit.
 - **v1.0 experimental platform:** validated interfaces and benchmark API.
 - **v1.x learning/performance:** only after interfaces and behaviors are interpretable.
 

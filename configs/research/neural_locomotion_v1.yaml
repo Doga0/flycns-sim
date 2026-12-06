@@ -1,0 +1,41 @@
+version: neural-locomotion-research-v1
+evidence_level: anatomical_crosswalk_and_engineering_stimulus
+source:
+  paper_doi: 10.1038/s41586-026-11195-y
+  repository: https://github.com/smpuglie/Pugliese_2026
+  repository_commit: 10e7661bf414ba7b4c2edf795cd36d0f878c17c0
+  minicircuit_table: data/manc t1l minicircuit/wTable_20241118_T1Lminicircuit.csv
+  figure_notebook: notebooks/Figure 3.ipynb
+graph: data/processed/malecns-v1.0/published-v1
+io_catalogue: data/processed/malecns-v1.0/published-v1/io-v1
+lif_config: configs/neural/shiu_lif_v1.yaml
+descending:
+  DNg100:
+    L: [10045]
+    R: [10056]
+  DNb08:
+    L: [12189, 12550]
+    R: [12044, 12075]
+  DNg97:
+    L: [13805]
+    R: [230783]
+core_t1_left_crosswalk:
+  E1: {manc_body_id: 10707, malecns_body_id: 800173, published_manc_type: IN17A001}
+  E2: {manc_body_id: 11751, malecns_body_id: 800863, published_manc_type: IN15A001}
+  I1: {manc_body_id: 13905, malecns_body_id: 801884, published_manc_type: IN16B007}
+core_type_candidates:
+  E1: IN17A001
+  E2: INXXX466
+  I1: IN16B036
+leg_motor_observation:
+  role: motor
+  subclass: [fl, ml, hl]
+  note: Curated leg subclass selection for observation only; no actuator mapping inferred.
+drive:
+  kind: stationary_poisson
+  rate_hz: 100.0
+  gain_mv: 68.75
+  onset_ms: 100.0
+  offset_ms: 1900.0
+  duration_ms: 2000.0
+  bin_ms: 10.0
